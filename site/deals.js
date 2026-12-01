@@ -32,10 +32,10 @@
   var KNOWN = [
     {id: 'lidl', name: 'Lidl', days: ['mon', 'thu'], live: true, order: 1, auto: false},
     {id: 'tus', name: 'Tuš', days: ['wed', 'fri'], live: false, soon: true, order: 2, auto: true},
-    {id: 'hofer', name: 'Hofer', days: ['mon', 'thu'], live: false, soon: true, order: 3, auto: false},
+    {id: 'hofer', name: 'Hofer', days: ['mon', 'thu'], live: false, soon: true, order: 3, auto: true},
     {id: 'spar', name: 'Spar', days: ['wed'], live: false, soon: true, order: 4, auto: true},
     {id: 'leclerc', name: 'E.Leclerc', days: ['wed'], live: false, soon: true, order: 5, auto: true},
-    {id: 'mercator', name: 'Mercator', days: ['thu'], live: false, soon: true, order: 6, auto: false}
+    {id: 'mercator', name: 'Mercator', days: ['thu'], live: false, soon: true, order: 6, auto: true}
   ];
   /* Coming back to the icon asks the network again after this long. One minute is a guess, 9 Nov 2026. */
   var STALE_MS = 60000;
@@ -189,6 +189,29 @@
     }
   }
 
+  /* Day before the next named drop after start. Monday is 0 in DAY_NAME, Sunday is 0 in getUTCDay.
+     A Hofer line that says "do razprodaje zalog" uses this as its internal end. */
+  function stockHideAfter(start, storeDays) {
+    var drops = {};
+    var found = false;
+    var i, name, index, cursor;
+    if (!start || !storeDays || !storeDays.length) return null;
+    for (i = 0; i < storeDays.length; i++) {
+      name = String(storeDays[i] || '').toLowerCase();
+      index = DAY_NAME.indexOf(name);
+      if (index < 0) continue;
+      drops[(index + 1) % 7] = true;
+      found = true;
+    }
+    if (!found) return null;
+    cursor = addDays(start, 1);
+    for (i = 0; i < 8; i++) {
+      if (drops[cursor.getUTCDay()]) return addDays(cursor, -1);
+      cursor = addDays(cursor, 1);
+    }
+    return null;
+  }
+
   /* The day before the start is "OD JUTRI". Any earlier morning names the weekday. */
   function laterHeading(start, today) {
     if (start.getTime() === addDays(today, 1).getTime()) return 'OD JUTRI';
@@ -221,10 +244,11 @@
      No token means the leaflet's first morning through its last day.
      "od D.M." starts that morning. "do D.M." ends that day.
      "od D.M. do D.M." ends on the do date. "samo D.M." is that one day.
+     "od D.M. do razprodaje zalog" ends the day before the next drop in storeDays.
      No token uses the block heading's dates when the heading has them, otherwise the window.
      A line that starts later, and whose start is inside the window, is not mixed into today's sections.
      Once that last day is past, a carried file keeps only a line with its own later end. */
-  function showText(approved, dayIso, carried) {
+  function showText(approved, dayIso, carried, storeDays) {
     var today = parseIso(dayIso);
     var lines = approved.replace(/\n$/, '').split('\n');
     if (!lines.length || lines[0].trim() !== 'BABASMS1') throw new Error('no marker');
@@ -283,10 +307,14 @@
     function take(line) {
       var span = lineSpan(line);
       var own = span.token === 'samo' || span.token === 'range' || span.token === 'do' || span.token === 'block';
-      var validFrom, validTo;
+      var validFrom, validTo, cap;
       if (carry && !own) return;
       validFrom = span.from;
       validTo = span.to;
+      if (span.token === 'od' && validFrom && validTo && storeDays && storeDays.length && /do razprodaje zalog/i.test(line)) {
+        cap = stockHideAfter(validFrom, storeDays);
+        if (cap && cap.getTime() < validTo.getTime()) validTo = cap;
+      }
       if (validTo >= today && validFrom <= today) {
         if (validTo > lastEnd) lastEnd = validTo;
         section.push(line);
@@ -455,7 +483,7 @@
       });
     }
     return getDay(dayIso).then(function (got) {
-      if (got.text != null && !pastBriefCap(got.text, dayIso)) return showText(got.text, dayIso);
+      if (got.text != null && !pastBriefCap(got.text, dayIso)) return showText(got.text, dayIso, false, store && store.days);
       var fileDay = dayIso;
       var tries = 0;
       var down = got.down;
@@ -469,7 +497,7 @@
         return getDay(fileDay).then(function (old) {
           down = down || old.down;
           if (old.text == null || pastBriefCap(old.text, dayIso)) return earlier();
-          var shown = showText(old.text, dayIso, true);
+          var shown = showText(old.text, dayIso, true, store && store.days);
           return shown.kind === 'deals' ? shown : missing;
         });
       }

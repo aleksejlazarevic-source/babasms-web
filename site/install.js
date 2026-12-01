@@ -413,6 +413,66 @@
     if (w > vw) s = Math.min(s, (vw - 1) / w);
     section.style.transformOrigin = '0 0';
     section.style.transform = s < 1 ? 'scale(' + s + ')' : 'none';
+    if (section.style.setProperty) section.style.setProperty('--guide-s', s < 1 ? '' + s : '1');
+  }
+
+
+  function keepStep1(li) {
+    if (!li || li._kdSay != null) return;
+    var say = li.querySelector('.say');
+    var aside = li.querySelector('.aside');
+    li._kdSay = say ? say.textContent : '';
+    li._kdAside = aside ? aside.textContent : '';
+  }
+
+  function sayText(sl) {
+    var L = window.KinDealsLang;
+    return L && typeof L.text === 'function' ? L.text(sl) : sl;
+  }
+
+  function paintStep1(section, mode) {
+    if (!section) return;
+    var li = section.querySelector('ol > li');
+    if (!li) return;
+    keepStep1(li);
+    var say = li.querySelector('.say');
+    if (say) say.textContent = mode === 'compact' ? sayText('Tapni tri črte, nato Deli.') : li._kdSay;
+    var aside = li.querySelector('.aside');
+    if (!aside) return;
+    if (mode === 'compact') aside.setAttribute('hidden', '');
+    else { aside.removeAttribute('hidden'); aside.textContent = li._kdAside; }
+  }
+
+  function mountSwitcher(section) {
+    if (!section || section.id !== 'setup' || section.querySelector('.bar-switch')) return;
+    var where = section.querySelector('.where'), wrap = document.createElement('div');
+    wrap.className = 'bar-pick';
+    var lbl = document.createElement('span');
+    lbl.className = 'bar-lbl';
+    lbl.textContent = sayText('Moj Safari izgleda takole:');
+    var bar = document.createElement('div');
+    bar.className = 'bar-switch';
+    bar.setAttribute('role', 'group');
+    bar.setAttribute('aria-label', lbl.textContent);
+    bar.innerHTML = '<button type="button" aria-pressed="true" aria-label="' + sayText('Tri črte, nato Deli') +
+      '"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-lines"/></svg></button>' +
+      '<button type="button" aria-pressed="false" aria-label="' + sayText('Puščica iz kvadratka') +
+      '"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-share"/></svg></button>';
+    wrap.appendChild(lbl);
+    wrap.appendChild(bar);
+    if (where && where.parentNode === section) section.insertBefore(wrap, where);
+    else section.appendChild(wrap);
+    var bs = bar.querySelectorAll('button');
+    function choose(m) {
+      window.__m27Want = m;
+      bs[0].setAttribute('aria-pressed', m === 'compact' ? 'true' : 'false');
+      bs[1].setAttribute('aria-pressed', m === 'bottom' ? 'true' : 'false');
+      if (typeof window.__m27Mode === 'function') window.__m27Mode(m);
+      else paintStep1(section, m);
+    }
+    bs[0].onclick = function () { choose('compact'); };
+    bs[1].onclick = function () { choose('bottom'); };
+    choose('compact');
   }
 
   function startGuideLoop(dom) {
@@ -471,6 +531,11 @@
     if (document.fonts && document.fonts.ready && typeof document.fonts.ready.then === 'function') {
       document.fonts.ready.then(pin);
     }
+    var reduce = false;
+    try {
+      reduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    } catch (e) { reduce = false; }
+    if (!reduce) mountSwitcher(section);
   }
 
   function boot() {
