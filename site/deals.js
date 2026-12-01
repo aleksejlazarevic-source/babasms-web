@@ -31,10 +31,10 @@
      auto stays false until a store is switched on. A hidden auto store says kmalu. */
   var KNOWN = [
     {id: 'lidl', name: 'Lidl', days: ['mon', 'thu'], live: true, order: 1, auto: false},
-    {id: 'tus', name: 'Tuš', days: ['wed', 'fri'], live: false, soon: true, order: 2, auto: false},
+    {id: 'tus', name: 'Tuš', days: ['wed', 'fri'], live: false, soon: true, order: 2, auto: true},
     {id: 'hofer', name: 'Hofer', days: ['mon', 'thu'], live: false, soon: true, order: 3, auto: false},
-    {id: 'spar', name: 'Spar', days: ['wed'], live: false, soon: true, order: 4, auto: false},
-    {id: 'leclerc', name: 'E.Leclerc', days: ['wed'], live: false, soon: true, order: 5, auto: false},
+    {id: 'spar', name: 'Spar', days: ['wed'], live: false, soon: true, order: 4, auto: true},
+    {id: 'leclerc', name: 'E.Leclerc', days: ['wed'], live: false, soon: true, order: 5, auto: true},
     {id: 'mercator', name: 'Mercator', days: ['thu'], live: false, soon: true, order: 6, auto: false}
   ];
   /* Coming back to the icon asks the network again after this long. One minute is a guess, 9 Nov 2026. */
