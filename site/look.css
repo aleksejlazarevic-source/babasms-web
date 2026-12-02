@@ -317,6 +317,7 @@ button.shop:active::after { border-color: var(--paper); }
 /* One store's lines */
 .greeting { margin-bottom: 24px; line-height: 1.35; }
 .greeting::first-letter { text-transform: uppercase; } /* the line starts small once the name is taken out */
+.intro-note { margin: 0 0 18px; font-size: 19px; line-height: 1.4; color: var(--quiet); }
 .group { margin-top: 28px; }
 .greeting + .group { margin-top: 0; }
 .section {
@@ -332,6 +333,40 @@ button.shop:active::after { border-color: var(--paper); }
   letter-spacing: 0.06em;
 }
 .later{margin:0 calc(-1 * var(--side));padding:12px calc(var(--side) + 150px) 12px var(--side);background:var(--tag);font-size:20px;line-height:1.2;font-weight:700;letter-spacing:0.06em}
+.date-band {
+  margin: 36px calc(-1 * var(--side)) 10px;
+  padding: 12px var(--side);
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 20px;
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+.date-band-top { margin-top: 16px; }
+.date-first { margin-top: 0; }
+.section.section-dated {
+  top: 0;
+  height: 68px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding-top: 4px;
+  padding-bottom: 4px;
+  font-size: 16px;
+  line-height: 1.15;
+  letter-spacing: 0.03em;
+  overflow: hidden;
+}
+.section-date {
+  display: block;
+  margin-top: 2px;
+  font-size: 14px;
+  line-height: 1.15;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
 .deal { padding: 14px 0; border-bottom: 1px solid var(--rule); overflow-wrap: break-word; }
 .deal:last-child { border-bottom: 0; }
 .note { margin-top: 32px; padding-top: 20px; border-top: 2px solid var(--ink); line-height: 1.35; }
@@ -345,20 +380,20 @@ button.shop:active::after { border-color: var(--paper); }
   overflow-wrap: break-word;
 }
 
-/* Tick rows on preview.html. Sizes are the Design guesses, 12 Nov 2026, until seen on a phone.
-   12px beside the tick, the check's place, and the 140px under the list are guesses too. */
+/* Tick rows (Aleksej picked option C from the A/B/C set, 1 Dec 2026). */
 .pick {
   display: grid;
-  grid-template-columns: 28px minmax(0, 1fr);
-  column-gap: 12px;
+  grid-template-columns: 34px minmax(0, 1fr);
+  column-gap: 14px;
+  row-gap: 6px;
   align-items: start;
   width: 100%;
   min-width: 0;
-  min-height: 56px;
+  min-height: 60px;
   margin: 0;
-  padding: 14px 0;
+  padding: 18px 0;
   border: 0;
-  border-bottom: 1px solid var(--rule);
+  border-bottom: 1px solid #C8C6BE;
   border-radius: 0;
   background: var(--paper);
   text-align: left;
@@ -368,37 +403,48 @@ button.shop:active::after { border-color: var(--paper); }
 .tick {
   grid-column: 1;
   grid-row: 1 / span 2;
-  width: 28px;
-  height: 28px;
-  margin-top: 2px;
+  width: 32px;
+  height: 32px;
+  margin-top: 1px;
   box-sizing: border-box;
-  border: 2px solid var(--ink);
-  border-radius: 4px;
-  background: var(--paper);
+  border: 1.5px solid #B8B5AA;
+  border-radius: 999px;
+  background: #F4F3EE;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23333333' stroke-width='2.6' stroke-linecap='round'%3E%3Cpath d='M12 6.5v11M6.5 12h11'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 16px 16px;
+  transition: background-color 140ms ease, border-color 140ms ease, transform 140ms ease, box-shadow 140ms ease;
 }
-.pick[aria-pressed="true"] .tick { background: var(--ink); position: relative; }
-.pick[aria-pressed="true"] .tick::after {
-  content: "";
-  position: absolute;
-  left: 8px;
-  top: 3px;
-  width: 6px;
-  height: 11px;
-  border-style: solid;
-  border-color: var(--paper);
-  border-width: 0 3px 3px 0;
-  transform: rotate(45deg);
+.pick:active .tick { transform: scale(0.92); }
+.pick[aria-pressed="true"] .tick {
+  background: #157A3E;
+  border-color: #157A3E;
+  box-shadow: 0 2px 6px rgba(21, 122, 62, 0.28);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23FFFFFF' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5.5 12.5l4.2 4.2L18.5 7.8'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 18px 18px;
 }
 .what {
   grid-column: 2;
   grid-row: 1;
   font-size: 22px;
+  line-height: 1.35;
   font-weight: 400;
   overflow-wrap: break-word;
 }
-.cost { grid-column: 2; grid-row: 2; overflow-wrap: break-word; }
+.cost {
+  grid-column: 2;
+  grid-row: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 10px;
+  overflow-wrap: break-word;
+}
 .now { font-size: 26px; font-weight: 700; }
-.was { position: relative; font-size: 20px; color: var(--quiet); margin-left: 8px; }
+.was { position: relative; font-size: 20px; color: var(--quiet); }
 .was span {
   position: absolute;
   width: 1px;
@@ -411,14 +457,13 @@ button.shop:active::after { border-color: var(--paper); }
 }
 .who {
   display: inline-block;
-  margin-left: 8px;
   font-size: 18px;
   font-weight: 700;
-  outline: 2px solid var(--ink);
-  border-radius: 4px;
-  padding: 2px 8px;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  padding: 2px 9px;
 }
-.when { display: inline-block; margin-left: 8px; font-size: 20px; font-weight: 400; }
+.when { display: inline-block; font-size: 20px; font-weight: 400; }
 #sum {
   position: fixed;
   left: 0;

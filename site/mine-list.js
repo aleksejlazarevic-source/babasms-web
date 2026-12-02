@@ -106,7 +106,7 @@
     host.$('list').parentNode.insertBefore(mine, host.$('list'));
   }
 
-  function pickRow(line, store, keep) {
+  function pickRow(line, store, keep, hideWhen) {
     var parsed = root.KinDealsPrice.parse(line);
     var cents = parsed ? root.KinDealsPrice.summable(parsed) : null;
     var row = document.createElement('button');
@@ -141,7 +141,7 @@
         cost.appendChild(host.el('span', 'who', 'z bonom ' + root.KinDealsPrice.euro(parsed.now)));
       }
       if (store && store.card === true) cost.appendChild(host.el('span', 'who', 's kartico'));
-      whenText = parsed.when || '';
+      whenText = hideWhen ? '' : (parsed.when || '');
       if (parsed.cond) whenText = whenText ? whenText + ', ' + parsed.cond : parsed.cond;
       if (whenText) cost.appendChild(host.el('span', 'when', whenText));
       row.appendChild(cost);
