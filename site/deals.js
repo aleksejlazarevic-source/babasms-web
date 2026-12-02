@@ -847,8 +847,97 @@
     return out;
   }
 
-  function pickRow(line, store, keep) {
-    return root.KinDealsMine.row(line, store, keep);
+  function pickRow(line, store, keep, hideWhen) {
+    return root.KinDealsMine.row(line, store, keep, hideWhen);
+  }
+
+  var WHEN_TAIL = / ((?:od \d{1,2}\.\d{1,2}\. do \d{1,2}\.\d{1,2}\.|samo \d{1,2}\.\d{1,2}\.|od \d{1,2}\.\d{1,2}\.|do \d{1,2}\.\d{1,2}\.))(?:\+)?$/;
+
+  function dealWhen(line) {
+    var parsed;
+    var hit;
+    if (root.KinDealsPrice && root.KinDealsPrice.parse) {
+      parsed = root.KinDealsPrice.parse(line);
+      return (parsed && parsed.when) ? parsed.when : '';
+    }
+    hit = String(line || '').match(WHEN_TAIL);
+    return hit ? hit[1] : '';
+  }
+
+  /* Group today's dated deals into outer date sections with food categories inside,
+     sorted by earliest end date first so soon-ending deals appear at the top.
+     Returns null unless every deal carries a per-line date token (classic Lidl briefs
+     where most deals share the greeting window stay unchanged). */
+  function groupByWhen(body, dayIso) {
+    var preamble = [];
+    var buckets = {};
+    var order = [];
+    var dealCount = 0;
+    var undatedCount = 0;
+    var currentSection = '';
+    var seenDealOrSection = false;
+    var anchor = dayIso && DAY.test(dayIso) ? parseIso(dayIso) : ljubljanaToday(new Date());
+    var header = body.length ? readSpan(body[0], anchor, null, null) : null;
+    var windowStart = (header && header.token === 'range') ? header.from : anchor;
+    var windowEnd = (header && header.token === 'range') ? header.to : anchor;
+    var i, line, kind, key, bucket, sec;
+
+    for (i = 0; i < body.length; i++) {
+      line = body[i];
+      if (line === '') continue;
+      if (i > 0 && isInternal(line)) continue;
+      kind = kindOf(line, i);
+      if (kind === 'section') {
+        seenDealOrSection = true;
+        currentSection = line;
+        continue;
+      }
+      if (kind === 'deal') {
+        seenDealOrSection = true;
+        dealCount += 1;
+        key = dealWhen(line);
+        if (!key) {
+          undatedCount += 1;
+          continue;
+        }
+        bucket = buckets[key];
+        if (!bucket) {
+          var span = readSpan('x ' + key, windowStart, windowStart, windowEnd);
+          bucket = {
+            key: key,
+            heading: key.toUpperCase(),
+            fromMs: (span && span.from) ? span.from.getTime() : 0,
+            toMs: (span && span.to) ? span.to.getTime() : 0,
+            order: order.length,
+            sections: [],
+            bySec: {}
+          };
+          buckets[key] = bucket;
+          order.push(bucket);
+        }
+        sec = bucket.bySec[currentSection];
+        if (!sec) {
+          sec = {name: currentSection, lines: []};
+          bucket.bySec[currentSection] = sec;
+          bucket.sections.push(sec);
+        }
+        sec.lines.push(line);
+        continue;
+      }
+      if (!seenDealOrSection) {
+        if (kind !== 'greeting') preamble.push({kind: kind, line: line});
+      }
+    }
+
+    if (!dealCount || undatedCount > 0) return null;
+
+    order.sort(function (a, b) {
+      if (a.toMs !== b.toMs) return a.toMs - b.toMs;
+      if (a.fromMs !== b.fromMs) return a.fromMs - b.fromMs;
+      return a.order - b.order;
+    });
+
+    return {preamble: preamble, buckets: order};
   }
 
   /* Later rows are plain text. A tick would put a price that has not started into the sum. */
@@ -873,6 +962,8 @@
     var body = lines || [];
     var note = '';
     var last;
+    var grouped;
+    var i, b, s, n, item, bucket, sec, heading, row;
     host.textContent = '';
     if (body.length) {
       last = body.length - 1;
@@ -881,18 +972,46 @@
         body = body.slice(0, last);
       }
     }
-    body.forEach(function (line, i) {
-      if (line === '') return;
-      if (i > 0 && isInternal(line)) return;
-      var kind = kindOf(line, i);
-      var row = kind === 'deal' && LIST_ON ? pickRow(line) : el(kind === 'section' || kind === 'later' ? 'h2' : 'p', kind, line);
-      if (kind === 'section' || kind === 'later') {
-        group = el('section', 'group');
-        host.appendChild(group);
+    grouped = groupByWhen(body, askedDay());
+    if (grouped) {
+      for (i = 0; i < grouped.preamble.length; i++) {
+        item = grouped.preamble[i];
+        host.appendChild(el(item.kind === 'later' ? 'h2' : 'p', item.kind === 'note' ? 'intro-note' : item.kind, item.line));
       }
-      if (group && (kind === 'section' || kind === 'deal')) group.appendChild(row);
-      else host.appendChild(row);
-    });
+      for (b = 0; b < grouped.buckets.length; b++) {
+        bucket = grouped.buckets[b];
+        if (bucket.heading) {
+          host.appendChild(el('h2', b === 0 ? 'date-band date-band-top' : 'date-band', bucket.heading));
+        }
+        for (s = 0; s < bucket.sections.length; s++) {
+          sec = bucket.sections[s];
+          group = el('section', (bucket.heading && s === 0) ? 'group date-first' : 'group');
+          if (sec.name) {
+            heading = el('h2', bucket.heading ? 'section section-dated' : 'section', bucket.heading ? sec.name + ' ' : sec.name);
+            if (bucket.heading) heading.appendChild(el('span', 'section-date', bucket.heading));
+            group.appendChild(heading);
+          }
+          for (n = 0; n < sec.lines.length; n++) {
+            row = LIST_ON ? pickRow(sec.lines[n], null, false, !!bucket.heading) : el('p', 'deal', sec.lines[n]);
+            group.appendChild(row);
+          }
+          host.appendChild(group);
+        }
+      }
+    } else {
+      body.forEach(function (line, idx) {
+        if (line === '') return;
+        if (idx > 0 && isInternal(line)) return;
+        var kind = kindOf(line, idx);
+        var node = kind === 'deal' && LIST_ON ? pickRow(line) : el(kind === 'section' || kind === 'later' ? 'h2' : 'p', kind, line);
+        if (kind === 'section' || kind === 'later') {
+          group = el('section', 'group');
+          host.appendChild(group);
+        }
+        if (group && (kind === 'section' || kind === 'deal')) group.appendChild(node);
+        else host.appendChild(node);
+      });
+    }
     drawLater(host, blocks);
     if (note) host.appendChild(el('p', 'note', note));
   }
@@ -987,7 +1106,8 @@
     return closedLine(closedDoc, current.id, askedDay(), view.until || '');
   }
 
-  /* After the greeting, before the first section. Not a deal line, so it is not in view.lines. */
+  /* After the greeting (or at the top when date-band headers replace the greeting),
+     before the first section. Not a deal line, so it is not in view.lines. */
   function placeClosedLine(text) {
     var host, i, greet, node;
     if (!text) return;
@@ -1000,10 +1120,14 @@
         break;
       }
     }
-    if (!greet || !greet.parentNode) return;
     node = el('p', 'closed-day', text);
-    if (greet.nextSibling) greet.parentNode.insertBefore(node, greet.nextSibling);
-    else greet.parentNode.appendChild(node);
+    if (greet && greet.parentNode) {
+      if (greet.nextSibling) greet.parentNode.insertBefore(node, greet.nextSibling);
+      else greet.parentNode.appendChild(node);
+      return;
+    }
+    if (host.firstChild) host.insertBefore(node, host.firstChild);
+    else host.appendChild(node);
   }
 
   function draw(view) {
@@ -1471,7 +1595,7 @@
     applyState: applyState, dealsOpen: dealsOpen, probeStore: probeStore,
     isInternal: isInternal,
     KNOWN: KNOWN, LOOK_BACK: LOOK_BACK, previousSendDay: previousSendDay, fileUrl: fileUrl,
-    tileOf: tileOf, storeToOpen: storeToOpen, closedLine: closedLine,
+    tileOf: tileOf, storeToOpen: storeToOpen, closedLine: closedLine, groupByWhen: groupByWhen,
     MISSING: MISSING, OFFLINE: OFFLINE, PUBLIC: PUBLIC
   };
   root.KinDealsPage = api;
