@@ -106,6 +106,11 @@
     host.$('list').parentNode.insertBefore(mine, host.$('list'));
   }
 
+  function shownName(text) {
+    if (root.KinDealsPrice && root.KinDealsPrice.formatName) return root.KinDealsPrice.formatName(text);
+    return text;
+  }
+
   function pickRow(line, store, keep, hideWhen) {
     var parsed = root.KinDealsPrice.parse(line);
     var cents = parsed ? root.KinDealsPrice.summable(parsed) : null;
@@ -122,10 +127,10 @@
     row.setAttribute('aria-pressed', host.tick().has(store.id, line) ? 'true' : 'false');
     row.appendChild(host.el('span', 'tick'));
     if (!parsed) {
-      row.appendChild(host.el('span', 'what', line));
+      row.appendChild(host.el('span', 'what', shownName(line)));
       if (store && store.card === true) row.appendChild(host.el('span', 'who', 's kartico'));
     } else {
-      row.appendChild(host.el('span', 'what', parsed.name));
+      row.appendChild(host.el('span', 'what', shownName(parsed.name)));
       cost = host.el('span', 'cost');
       nowNum = parsed.who === 'voucher' ? parsed.till : parsed.now;
       nowUnit = parsed.who === 'voucher' ? '' : parsed.nowUnit;

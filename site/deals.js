@@ -851,23 +851,41 @@
     return root.KinDealsMine.row(line, store, keep, hideWhen);
   }
 
-  var WHEN_TAIL = / ((?:od \d{1,2}\.\d{1,2}\. do \d{1,2}\.\d{1,2}\.|samo \d{1,2}\.\d{1,2}\.|od \d{1,2}\.\d{1,2}\.|do \d{1,2}\.\d{1,2}\.))(?:\+)?$/;
+  var WHEN_TAIL = / ((?:od \d{1,2}\.\d{1,2}\. do razprodaje zalog|od \d{1,2}\.\d{1,2}\. do \d{1,2}\.\d{1,2}\.|samo \d{1,2}\.\d{1,2}\.|od \d{1,2}\.\d{1,2}\.|do \d{1,2}\.\d{1,2}\.))(?:\+)?$/;
+  var WHEN_STOCK = / (od \d{1,2}\.\d{1,2}\. do razprodaje zalog)(?:\+)?$/i;
 
   function dealWhen(line) {
     var parsed;
     var hit;
+    var text;
     if (root.KinDealsPrice && root.KinDealsPrice.parse) {
       parsed = root.KinDealsPrice.parse(line);
       return (parsed && parsed.when) ? parsed.when : '';
     }
-    hit = String(line || '').match(WHEN_TAIL);
+    text = String(line || '');
+    hit = text.match(WHEN_STOCK) || text.match(WHEN_TAIL);
     return hit ? hit[1] : '';
+  }
+
+  /* True when the line's own dates are the same window the greeting already shows.
+     A stock-out end stays on the row: it is not the greeting repeated. */
+  function matchesHeaderWindow(line, windowStart, windowEnd) {
+    var parsed;
+    var span;
+    if (!windowStart || !windowEnd) return false;
+    if (!root.KinDealsPrice || !root.KinDealsPrice.parse) return false;
+    parsed = root.KinDealsPrice.parse(line);
+    if (!parsed || !parsed.when) return false;
+    if (/do razprodaje zalog/i.test(parsed.when)) return false;
+    span = readSpan('x ' + parsed.when, windowStart, windowStart, windowEnd);
+    if (!span || !span.from || !span.to) return false;
+    return span.from.getTime() === windowStart.getTime() && span.to.getTime() === windowEnd.getTime();
   }
 
   /* Group today's dated deals into outer date sections with food categories inside,
      sorted by earliest end date first so soon-ending deals appear at the top.
-     Returns null unless every deal carries a per-line date token (classic Lidl briefs
-     where most deals share the greeting window stay unchanged). */
+     Returns null when any deal has no date, or when the only date is the greeting
+     window again (that store stays on the plain yellow headers). */
   function groupByWhen(body, dayIso) {
     var preamble = [];
     var buckets = {};
@@ -937,7 +955,68 @@
       return a.order - b.order;
     });
 
+    /* One bucket that repeats the greeting is Lidl's plain list (Spar's
+       od 2.12. do 8.12. inside the same greeting). A different span still
+       gets a date band. "do razprodaje zalog" is never that greeting. */
+    if (order.length === 1 && header && header.token === 'range'
+        && !/do razprodaje zalog/i.test(order[0].key)
+        && order[0].fromMs === windowStart.getTime()
+        && order[0].toMs === windowEnd.getTime()) {
+      return null;
+    }
+
     return {preamble: preamble, buckets: order};
+  }
+
+  function displayName(text) {
+    if (root.KinDealsPrice && root.KinDealsPrice.formatName) return root.KinDealsPrice.formatName(text);
+    return text;
+  }
+
+  /* Bare "od D.M." only repeats the OD JUTRI / OD PONEDELJKA heading. */
+  function laterWhen(parsed) {
+    var whenText = '';
+    if (parsed.when && !/^od \d{1,2}\.\d{1,2}\.$/.test(parsed.when)) whenText = parsed.when;
+    if (parsed.cond) whenText = whenText ? whenText + ', ' + parsed.cond : parsed.cond;
+    return whenText;
+  }
+
+  /* Upcoming rows use the shelf price, and they are not buttons, so a tap cannot tick. */
+  function laterDeal(line) {
+    var parsed;
+    var row;
+    var cost;
+    var was;
+    var whenText;
+    var nowNum;
+    var nowUnit;
+    row = el('p', 'deal');
+    row.className = 'deal later-deal';
+    parsed = (root.KinDealsPrice && root.KinDealsPrice.parse) ? root.KinDealsPrice.parse(line) : null;
+    if (!parsed) {
+      row.appendChild(el('span', 'what', displayName(line)));
+      return row;
+    }
+    row.appendChild(el('span', 'what', displayName(parsed.name)));
+    cost = el('span', 'cost');
+    nowNum = parsed.who === 'voucher' ? parsed.till : parsed.now;
+    nowUnit = parsed.who === 'voucher' ? '' : parsed.nowUnit;
+    cost.appendChild(el('span', 'now', euroUnit(nowNum, nowUnit)));
+    if (parsed.was && parsed.who !== 'voucher') {
+      was = el('s', 'was');
+      was.appendChild(el('span', null, 'prej '));
+      was.appendChild(document.createTextNode(euroUnit(parsed.was, parsed.wasUnit)));
+      cost.appendChild(was);
+    }
+    if (parsed.who === 'plus') cost.appendChild(el('span', 'who', 'z Lidl Plus'));
+    if (parsed.who === 'voucher') {
+      cost.appendChild(el('span', 'who', 'z bonom ' + root.KinDealsPrice.euro(parsed.now)));
+    }
+    if (current && current.card === true) cost.appendChild(el('span', 'who', 's kartico'));
+    whenText = laterWhen(parsed);
+    if (whenText) cost.appendChild(el('span', 'when', whenText));
+    row.appendChild(cost);
+    return row;
   }
 
   /* Later rows are plain text. A tick would put a price that has not started into the sum. */
@@ -950,7 +1029,7 @@
         sec = blocks[b].sections[s];
         group = el('section', 'group');
         if (sec.name) group.appendChild(el('h2', 'section', sec.name));
-        for (n = 0; n < sec.lines.length; n++) group.appendChild(el('p', 'deal', sec.lines[n]));
+        for (n = 0; n < sec.lines.length; n++) group.appendChild(laterDeal(sec.lines[n]));
         host.appendChild(group);
       }
     }
@@ -964,6 +1043,7 @@
     var last;
     var grouped;
     var i, b, s, n, item, bucket, sec, heading, row;
+    var dayAsked, dayAnchor, winHeader, winStart, winEnd;
     host.textContent = '';
     if (body.length) {
       last = body.length - 1;
@@ -999,11 +1079,17 @@
         }
       }
     } else {
+      dayAsked = askedDay();
+      dayAnchor = dayAsked && DAY.test(dayAsked) ? parseIso(dayAsked) : ljubljanaToday(new Date());
+      winHeader = body.length ? readSpan(body[0], dayAnchor, null, null) : null;
+      winStart = (winHeader && winHeader.token === 'range') ? winHeader.from : dayAnchor;
+      winEnd = (winHeader && winHeader.token === 'range') ? winHeader.to : dayAnchor;
       body.forEach(function (line, idx) {
         if (line === '') return;
         if (idx > 0 && isInternal(line)) return;
         var kind = kindOf(line, idx);
-        var node = kind === 'deal' && LIST_ON ? pickRow(line) : el(kind === 'section' || kind === 'later' ? 'h2' : 'p', kind, line);
+        var hideWhen = kind === 'deal' && matchesHeaderWindow(line, winStart, winEnd);
+        var node = kind === 'deal' && LIST_ON ? pickRow(line, null, false, hideWhen) : el(kind === 'section' || kind === 'later' ? 'h2' : 'p', kind, line);
         if (kind === 'section' || kind === 'later') {
           group = el('section', 'group');
           host.appendChild(group);
@@ -1596,6 +1682,7 @@
     isInternal: isInternal,
     KNOWN: KNOWN, LOOK_BACK: LOOK_BACK, previousSendDay: previousSendDay, fileUrl: fileUrl,
     tileOf: tileOf, storeToOpen: storeToOpen, closedLine: closedLine, groupByWhen: groupByWhen,
+    matchesHeaderWindow: matchesHeaderWindow,
     MISSING: MISSING, OFFLINE: OFFLINE, PUBLIC: PUBLIC
   };
   root.KinDealsPage = api;
