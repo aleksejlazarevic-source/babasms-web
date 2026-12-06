@@ -161,7 +161,7 @@
     EU: 1, IK: 1, BBQ: 1, XXL: 1, XL: 1, XS: 1, BIO: 1, PET: 1,
     DOP: 1, DOC: 1, IGP: 1, UHT: 1, LED: 1, USB: 1, PVC: 1, HO: 1,
     MU: 1, ABC: 1, PIK: 1, MM: 1, OK: 1, TV: 1, HD: 1, SPF: 1, PH: 1,
-    ZOP: 1, ZGO: 1, DOCG: 1
+    ZOP: 1, ZGO: 1, DOCG: 1, PP: 1
   };
   var UNIT_CASE = {KG: 1, ML: 1, DL: 1, CL: 1, KOS: 1, KOM: 1};
   var RUN_LETTER = {V: 1, S: 1, Z: 1, K: 1, O: 1, U: 1};
@@ -260,11 +260,31 @@
     return false;
   }
 
+  /* A shouted counter name glued onto the product. "MESNICA" under MESO, "RIBARNICA" under RIBE. */
+  var COUNTER_PREFIX = {MESNICA: 1, RIBARNICA: 1};
+
+  function stripCounter(text) {
+    var lead = /^(\S+)\s+(\S[\s\S]*)$/.exec(text);
+    var rest;
+    if (!lead) return text;
+    if (lowerCount(lead[1]) !== 0 || upperCount(lead[1]) < 2) return text;
+    if (!COUNTER_PREFIX[letterKey(lead[1])]) return text;
+    rest = lead[2].replace(/^\s+/, '');
+    return rest || text;
+  }
+
+  /* "Izbrana kakovost" is a mark in the middle of the shelf name, not a second title. */
+  function softenMark(text) {
+    return text.replace(/(\S\s+)Izbrana kakovost\b/g, function (_all, lead) {
+      return lead + 'izbrana kakovost';
+    });
+  }
+
   /* House style for the shelf label. Already-clean Lidl and Spar names stay put. */
   function formatName(name) {
-    var text, parts, words, shout, single, touch, i, first, prevText, key, next, changed;
+    var text, parts, words, shout, single, touch, i, first, prevText, key, next, changed, out;
     if (typeof name !== 'string') return name;
-    text = cleanBullets(name);
+    text = stripCounter(cleanBullets(name));
     parts = text.split(/(\s+)/);
     words = [];
     for (i = 0; i < parts.length; i++) {
@@ -317,8 +337,8 @@
         changed = true;
       }
     }
-    if (!changed) return name;
-    return parts.join('');
+    out = changed ? parts.join('') : name;
+    return softenMark(out);
   }
 
   var api = {
