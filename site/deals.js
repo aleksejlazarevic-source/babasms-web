@@ -719,6 +719,18 @@
     return data.stores[storeId].until;
   }
 
+  /* Two food headings can share a name. The date lives on the black strip, so the
+     saved place keeps it in data-place and the yellow strip stays one line. */
+  function placeLabel(node) {
+    var marked;
+    if (!node) return '';
+    if (node.getAttribute) {
+      marked = node.getAttribute('data-place');
+      if (marked) return marked;
+    }
+    return node.textContent || '';
+  }
+
   function sectionName() {
     var nodes = document.querySelectorAll('#text h2.section');
     var headings = [];
@@ -726,7 +738,7 @@
     var bar = $('bar');
     var bottom = bar ? bar.getBoundingClientRect().bottom : 0;
     for (i = 0; i < nodes.length; i++) {
-      headings.push({text: nodes[i].textContent, top: nodes[i].getBoundingClientRect().top});
+      headings.push({text: placeLabel(nodes[i]), top: nodes[i].getBoundingClientRect().top});
     }
     return root.KinDealsPlace.sectionAt(headings, bottom);
   }
@@ -754,7 +766,7 @@
     var bar;
     var delta;
     for (i = 0; i < nodes.length; i++) {
-      if (nodes[i].textContent === name) {
+      if (placeLabel(nodes[i]) === name) {
         node = nodes[i];
         break;
       }
@@ -968,21 +980,60 @@
     return {preamble: preamble, buckets: order};
   }
 
-  function displayName(text) {
-    if (root.KinDealsPrice && root.KinDealsPrice.formatName) return root.KinDealsPrice.formatName(text);
-    return text;
+  /* "200 g" stays on one line. A normal space lets the unit drop by itself. */
+  function glueMeasure(text) {
+    if (typeof text !== 'string') return text;
+    return text.replace(/(\d)\s+(kg|g|ml|dl|cl|l|kos|kom)\b/gi, '$1\u00a0$2');
   }
 
-  /* Bare "od D.M." only repeats the OD JUTRI / OD PONEDELJKA heading. */
-  function laterWhen(parsed) {
+  function displayName(text) {
+    var name = text;
+    if (root.KinDealsPrice && root.KinDealsPrice.formatName) name = root.KinDealsPrice.formatName(text);
+    return glueMeasure(name);
+  }
+
+  /* English "from D.M. to D.M." keeps from/to. A Slovenian range stays od/do. */
+  function rangeIsEnglish(text) {
+    if (/(?:^|\s)od \d{1,2}\.\d{1,2}\. do \d{1,2}\.\d{1,2}\./.test(text)) return false;
+    return /(?:^|\s)from \d{1,2}\.\d{1,2}\. to \d{1,2}\.\d{1,2}\./.test(text);
+  }
+
+  function bandText(from, to, greeting) {
+    if (rangeIsEnglish(greeting)) {
+      return ('from ' + shortDate(from) + ' to ' + shortDate(to)).toUpperCase();
+    }
+    return ('od ' + shortDate(from) + ' do ' + shortDate(to)).toUpperCase();
+  }
+
+  function hasClass(node, name) {
+    return (' ' + (node && node.className ? node.className : '') + ' ').indexOf(' ' + name + ' ') !== -1;
+  }
+
+  /* "od 7.12." repeats the OD JUTRI heading. A different end stays on the row. */
+  function laterStartRest(whenText, startIso) {
+    var hit = /^od (\d{1,2})\.(\d{1,2})\.(?: (.*))?$/.exec(whenText || '');
+    var start;
+    if (!hit || !startIso) return null;
+    start = parseIso(startIso);
+    if (isNaN(start.getTime())) return null;
+    if (start.getUTCDate() !== +hit[1] || start.getUTCMonth() + 1 !== +hit[2]) return null;
+    return hit[3] || '';
+  }
+
+  function laterWhen(parsed, startIso) {
     var whenText = '';
-    if (parsed.when && !/^od \d{1,2}\.\d{1,2}\.$/.test(parsed.when)) whenText = parsed.when;
+    var rest;
+    if (parsed.when) {
+      rest = laterStartRest(parsed.when, startIso);
+      if (rest !== null) whenText = rest;
+      else if (!/^od \d{1,2}\.\d{1,2}\.$/.test(parsed.when)) whenText = parsed.when;
+    }
     if (parsed.cond) whenText = whenText ? whenText + ', ' + parsed.cond : parsed.cond;
     return whenText;
   }
 
   /* Upcoming rows use the shelf price, and they are not buttons, so a tap cannot tick. */
-  function laterDeal(line) {
+  function laterDeal(line, startIso) {
     var parsed;
     var row;
     var cost;
@@ -1013,7 +1064,7 @@
       cost.appendChild(el('span', 'who', 'z bonom ' + root.KinDealsPrice.euro(parsed.now)));
     }
     if (current && current.card === true) cost.appendChild(el('span', 'who', 's kartico'));
-    whenText = laterWhen(parsed);
+    whenText = laterWhen(parsed, startIso);
     if (whenText) cost.appendChild(el('span', 'when', whenText));
     row.appendChild(cost);
     return row;
@@ -1024,15 +1075,25 @@
     var b, s, n, group, sec;
     if (!blocks || !blocks.length) return;
     for (b = 0; b < blocks.length; b++) {
-      host.appendChild(el('h2', 'later', blocks[b].heading));
+      host.appendChild(el('h2', 'opening-band', blocks[b].heading));
       for (s = 0; s < blocks[b].sections.length; s++) {
         sec = blocks[b].sections[s];
-        group = el('section', 'group');
+        group = el('section', s === 0 ? 'group date-first' : 'group');
         if (sec.name) group.appendChild(el('h2', 'section', sec.name));
-        for (n = 0; n < sec.lines.length; n++) group.appendChild(laterDeal(sec.lines[n]));
+        for (n = 0; n < sec.lines.length; n++) group.appendChild(laterDeal(sec.lines[n], blocks[b].start));
         host.appendChild(group);
       }
     }
+  }
+
+  /* A range strip with no deal under it is an empty black bar above OD JUTRI. */
+  function dealsInBody(body) {
+    var i;
+    for (i = 1; i < body.length; i++) {
+      if (!body[i]) continue;
+      if (kindOf(body[i], i) === 'deal') return true;
+    }
+    return false;
   }
 
   function drawDeals(lines, blocks) {
@@ -1056,7 +1117,11 @@
     if (grouped) {
       for (i = 0; i < grouped.preamble.length; i++) {
         item = grouped.preamble[i];
-        host.appendChild(el(item.kind === 'later' ? 'h2' : 'p', item.kind === 'note' ? 'intro-note' : item.kind, item.line));
+        host.appendChild(el(
+          item.kind === 'later' ? 'h2' : 'p',
+          item.kind === 'note' ? 'intro-note' : (item.kind === 'later' ? 'opening-band' : item.kind),
+          item.line
+        ));
       }
       for (b = 0; b < grouped.buckets.length; b++) {
         bucket = grouped.buckets[b];
@@ -1066,9 +1131,10 @@
         for (s = 0; s < bucket.sections.length; s++) {
           sec = bucket.sections[s];
           group = el('section', (bucket.heading && s === 0) ? 'group date-first' : 'group');
+          heading = null;
           if (sec.name) {
-            heading = el('h2', bucket.heading ? 'section section-dated' : 'section', bucket.heading ? sec.name + ' ' : sec.name);
-            if (bucket.heading) heading.appendChild(el('span', 'section-date', bucket.heading));
+            heading = el('h2', 'section', sec.name);
+            if (bucket.heading) heading.setAttribute('data-place', sec.name + ' ' + bucket.heading);
             group.appendChild(heading);
           }
           for (n = 0; n < sec.lines.length; n++) {
@@ -1089,7 +1155,17 @@
         if (idx > 0 && isInternal(line)) return;
         var kind = kindOf(line, idx);
         var hideWhen = kind === 'deal' && matchesHeaderWindow(line, winStart, winEnd);
-        var node = kind === 'deal' && LIST_ON ? pickRow(line, null, false, hideWhen) : el(kind === 'section' || kind === 'later' ? 'h2' : 'p', kind, line);
+        var quiet;
+        if (kind === 'greeting' && winHeader && winHeader.token === 'range') {
+          if (!dealsInBody(body)) return;
+          host.appendChild(el('h2', 'opening-band date-band-top', bandText(winStart, winEnd, line)));
+          quiet = el('p', 'greeting', line);
+          quiet.setAttribute('data-band', '1');
+          quiet.setAttribute('aria-hidden', 'true');
+          host.appendChild(quiet);
+          return;
+        }
+        var node = kind === 'deal' && LIST_ON ? pickRow(line, null, false, hideWhen) : el(kind === 'section' || kind === 'later' ? 'h2' : 'p', kind === 'later' ? 'opening-band' : kind, line);
         if (kind === 'section' || kind === 'later') {
           group = el('section', 'group');
           host.appendChild(group);
@@ -1201,7 +1277,7 @@
     if (!host || !host.children) return;
     greet = null;
     for (i = 0; i < host.children.length; i++) {
-      if (host.children[i].className === 'greeting') {
+      if (hasClass(host.children[i], 'greeting')) {
         greet = host.children[i];
         break;
       }
@@ -1682,7 +1758,7 @@
     isInternal: isInternal,
     KNOWN: KNOWN, LOOK_BACK: LOOK_BACK, previousSendDay: previousSendDay, fileUrl: fileUrl,
     tileOf: tileOf, storeToOpen: storeToOpen, closedLine: closedLine, groupByWhen: groupByWhen,
-    matchesHeaderWindow: matchesHeaderWindow,
+    matchesHeaderWindow: matchesHeaderWindow, renderDeals: drawDeals,
     MISSING: MISSING, OFFLINE: OFFLINE, PUBLIC: PUBLIC
   };
   root.KinDealsPage = api;

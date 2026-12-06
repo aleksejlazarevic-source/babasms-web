@@ -106,9 +106,15 @@
     host.$('list').parentNode.insertBefore(mine, host.$('list'));
   }
 
+  function glueMeasure(text) {
+    if (typeof text !== 'string') return text;
+    return text.replace(/(\d)\s+(kg|g|ml|dl|cl|l|kos|kom)\b/gi, '$1\u00a0$2');
+  }
+
   function shownName(text) {
-    if (root.KinDealsPrice && root.KinDealsPrice.formatName) return root.KinDealsPrice.formatName(text);
-    return text;
+    var name = text;
+    if (root.KinDealsPrice && root.KinDealsPrice.formatName) name = root.KinDealsPrice.formatName(text);
+    return glueMeasure(name);
   }
 
   function pickRow(line, store, keep, hideWhen) {

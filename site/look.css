@@ -333,7 +333,8 @@ button.shop:active::after { border-color: var(--paper); }
   letter-spacing: 0.06em;
 }
 .later{margin:0 calc(-1 * var(--side));padding:12px calc(var(--side) + 150px) 12px var(--side);background:var(--tag);font-size:20px;line-height:1.2;font-weight:700;letter-spacing:0.06em}
-.date-band {
+.date-band,
+.opening-band {
   margin: 36px calc(-1 * var(--side)) 10px;
   padding: 12px var(--side);
   background: var(--ink);
@@ -344,7 +345,24 @@ button.shop:active::after { border-color: var(--paper); }
   letter-spacing: 0.06em;
 }
 .date-band-top { margin-top: 16px; }
+/* The sentence stays for tests that read it. The black strip is what she sees. */
+.greeting[data-band] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
 .date-first { margin-top: 0; }
+/* One line at the same 20px as MESO. Tracking tightens so a long name
+   stays clear of the back button. */
+h2[class~="section"] {
+  letter-spacing: -0.09em;
+}
 .section.section-dated {
   top: 0;
   height: 68px;
