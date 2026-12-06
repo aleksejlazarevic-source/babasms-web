@@ -3,13 +3,18 @@
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const vm = require('node:vm');
 const test = require('node:test');
 
 const { SITE, localAssetRefs, siteFileExists } = require('./helpers/site-paths');
 const { assertSwShellPaths } = require('./helpers/site-shell-assert');
-const { SHELL_FILES } = require('./helpers/published-shell');
+const {
+  SHELL_FILES,
+  OPTIONAL_SHELL_FILES,
+  activeShellFiles,
+} = require('./helpers/published-shell');
 
 const SW_PATH = path.join(SITE, 'sw.js');
 const INDEX_PATH = path.join(SITE, 'index.html');
@@ -20,6 +25,11 @@ function readSw() {
 
 function parseCacheName(source) {
   const m = source.match(/var\s+CACHE\s*=\s*['"]([^'"]+)['"]/);
+  return m ? m[1] : null;
+}
+
+function parsePhotoCache(source) {
+  const m = source.match(/var\s+PHOTO_CACHE\s*=\s*['"]([^'"]+)['"]/);
   return m ? m[1] : null;
 }
 
@@ -57,7 +67,7 @@ function normalizeSitePath(p) {
 
 function shellCacheName() {
   const hash = crypto.createHash('sha256');
-  for (const name of SHELL_FILES) {
+  for (const name of activeShellFiles(SITE)) {
     hash.update(name);
     hash.update(fs.readFileSync(path.join(SITE, name)));
   }
@@ -102,21 +112,44 @@ test('validator fails when sw shell path list is empty (temp)', () => {
   );
 });
 
+test('activeShellFiles uses the base list, or base plus both optional files', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'shell-'));
+  try {
+    assert.deepEqual(activeShellFiles(dir), SHELL_FILES);
+    fs.writeFileSync(path.join(dir, 'photos.js'), '');
+    assert.throws(() => activeShellFiles(dir), /photos\.js and compare\.js/);
+    fs.writeFileSync(path.join(dir, 'compare.js'), '');
+    assert.deepEqual(
+      activeShellFiles(dir),
+      SHELL_FILES.concat(OPTIONAL_SHELL_FILES)
+    );
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('site/sw.js: activate handler deletes caches other than CACHE', () => {
   const source = readSw();
   assert.match(source, /addEventListener\s*\(\s*['"]activate['"]/);
   assert.match(source, /caches\.keys\s*\(/);
   assert.match(source, /caches\.delete\s*\(/);
   assert.match(source, /key\s*!==\s*CACHE|CACHE\s*!==\s*key/);
+  const photoCache = parsePhotoCache(source);
+  if (photoCache !== null) {
+    assert.equal(photoCache, 'kindeals-photos');
+    assert.match(source, /key\s*!==\s*PHOTO_CACHE|PHOTO_CACHE\s*!==\s*key/);
+  }
 });
 
 test('site/sw.js: activate removes stale cache names (runtime)', async () => {
   const source = readSw();
   const cacheName = parseCacheName(source);
   assert.ok(cacheName);
+  const photoCache = parsePhotoCache(source);
+  if (photoCache !== null) assert.equal(photoCache, 'kindeals-photos');
 
   const deleted = [];
-  const keys = ['kindeals-stale-a', cacheName, 'kindeals-stale-b'];
+  const keys = ['kindeals-old123', cacheName, 'kindeals-photos'];
   const caches = {
     keys: async () => keys.slice(),
     delete: async (k) => {
@@ -148,5 +181,7 @@ test('site/sw.js: activate removes stale cache names (runtime)', async () => {
   activateListener(event);
   await event._p;
 
-  assert.deepEqual(deleted.sort(), ['kindeals-stale-a', 'kindeals-stale-b'].sort());
+  const expectedDeleted = ['kindeals-old123'];
+  if (photoCache === null) expectedDeleted.push('kindeals-photos');
+  assert.deepEqual(deleted.sort(), expectedDeleted.sort());
 });
