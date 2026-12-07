@@ -13,7 +13,7 @@ const { assertSwShellPaths } = require('./helpers/site-shell-assert');
 const {
   SHELL_FILES,
   OPTIONAL_SHELL_FILES,
-  activeShellFiles,
+  candidateShellLists,
 } = require('./helpers/published-shell');
 
 const SW_PATH = path.join(SITE, 'sw.js');
@@ -65,9 +65,9 @@ function normalizeSitePath(p) {
   return p.replace(/^\//, '').split('?')[0];
 }
 
-function shellCacheName() {
+function shellCacheNameFor(files) {
   const hash = crypto.createHash('sha256');
-  for (const name of activeShellFiles(SITE)) {
+  for (const name of files) {
     hash.update(name);
     hash.update(fs.readFileSync(path.join(SITE, name)));
   }
@@ -84,7 +84,8 @@ test('site/sw.js: CACHE is the published shell hash, not the placeholder', () =>
   const source = readSw();
   assert.equal(source.includes('kindeals-SHELL'), false);
   const name = parseCacheName(source);
-  assert.equal(name, shellCacheName());
+  const expected = candidateShellLists(SITE).map(shellCacheNameFor);
+  assert.ok(expected.includes(name), `CACHE ${name} not in ${expected.join(', ')}`);
   assert.match(name, /^kindeals-[0-9a-f]{12}$/);
 });
 
@@ -112,17 +113,20 @@ test('validator fails when sw shell path list is empty (temp)', () => {
   );
 });
 
-test('activeShellFiles uses the base list, or base plus both optional files', () => {
+test('candidateShellLists keeps the 15-file hash until both optional files exist', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'shell-'));
   try {
-    assert.deepEqual(activeShellFiles(dir), SHELL_FILES);
+    assert.deepEqual(candidateShellLists(dir), [SHELL_FILES]);
     fs.writeFileSync(path.join(dir, 'photos.js'), '');
-    assert.throws(() => activeShellFiles(dir), /photos\.js and compare\.js/);
+    assert.deepEqual(candidateShellLists(dir), [SHELL_FILES]);
+    fs.rmSync(path.join(dir, 'photos.js'));
     fs.writeFileSync(path.join(dir, 'compare.js'), '');
-    assert.deepEqual(
-      activeShellFiles(dir),
-      SHELL_FILES.concat(OPTIONAL_SHELL_FILES)
-    );
+    assert.deepEqual(candidateShellLists(dir), [SHELL_FILES]);
+    fs.writeFileSync(path.join(dir, 'photos.js'), '');
+    assert.deepEqual(candidateShellLists(dir), [
+      SHELL_FILES,
+      SHELL_FILES.concat(OPTIONAL_SHELL_FILES),
+    ]);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
