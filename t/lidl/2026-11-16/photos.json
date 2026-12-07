@@ -1,0 +1,36 @@
+{
+  "v": 1,
+  "base_url": "https://pub-8f3b243b84234e0cb50757da9ee28c73.r2.dev",
+  "items": {
+    "Sveži telečji zrezki 5,99 (6,99)": {
+      "f": "photos/d25a4662a9b29f8497f169c2a708b5e3.webp",
+      "w": 380,
+      "h": 285,
+      "ex": false
+    },
+    "Pasulj s klobaso 2,89 (3,45)": {
+      "f": "photos/b2df6538c2e0d570b65d5d988dedb7f9.webp",
+      "w": 380,
+      "h": 285,
+      "ex": false
+    },
+    "Mesni burek 0,99 (1,49)": {
+      "f": "photos/8e47a8219e95d1556f7370532fc0af58.webp",
+      "w": 380,
+      "h": 285,
+      "ex": false
+    },
+    "Lizike 1,35 (1,49)": {
+      "f": "photos/c976a089d69c76b45d0883938ea4173a.webp",
+      "w": 380,
+      "h": 285,
+      "ex": false
+    },
+    "Instant juha 1,69 (1,99)": {
+      "f": "photos/8eb180d464632ca1bbcf778c1ff668b5.webp",
+      "w": 380,
+      "h": 285,
+      "ex": false
+    }
+  }
+}
