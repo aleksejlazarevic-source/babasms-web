@@ -5,7 +5,7 @@
    A changed shell file changes that name, so
    the installed icon drops the old shell.
    Install saves offline.html and the look it uses. A navigation with no network and no saved copy gets that page. */
-var CACHE = 'kindeals-0fc3a8d80ebd';
+var CACHE = 'kindeals-f39d0ec164ce';
 var OFFLINE = 'offline.html';
 
 self.addEventListener('install', function (event) {
@@ -62,9 +62,18 @@ function briefPath(url) {
 }
 
 /* state.json is fetched every open. It is never stored or served from this cache,
-   so a phone that is offline cannot show a revoked store from a saved "show". */
+   so a phone that is offline cannot show a revoked store from a saved "show".
+   compare.json is the same: a saved copy would keep a price after the store closed. */
 function stateFile(url) {
   return /\/state\.json$/.test(new URL(url).pathname);
+}
+
+function compareFile(url) {
+  return /\/compare\.json$/.test(new URL(url).pathname);
+}
+
+function uncachedFile(url) {
+  return stateFile(url) || compareFile(url);
 }
 
 function dealsPath(url) {
@@ -89,7 +98,7 @@ function stateFresh(key) {
 
 function networkFirst(req) {
   var key = stable(req.url);
-  if (stateFile(key)) return stateFresh(key);
+  if (uncachedFile(key)) return stateFresh(key);
   var sep = key.indexOf('?') >= 0 ? '&' : '?';
   return fetch(key + sep + 'fresh=' + Date.now(), {cache: 'no-store'}).then(function (res) {
     if (res && res.ok) return keep(key, res);
@@ -130,7 +139,7 @@ function missed(cache, req, key) {
 
 /* An empty 200 is not a leaflet. Only a body that contains BABASMS1 replaces the saved brief. */
 function keep(key, res) {
-  if (stateFile(key)) return res;
+  if (uncachedFile(key)) return res;
   if (!briefPath(key)) {
     return caches.open(CACHE).then(function (cache) {
       return cache.put(key, res.clone());
