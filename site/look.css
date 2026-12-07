@@ -593,7 +593,7 @@ h2[class~="section"] {
   line-height: 1.35;
   overflow-wrap: break-word;
 }
-.cmp-exact { margin: 0 0 8px; overflow-wrap: break-word; }
+.cmp-exact, .cmp-shelf, .cmp-hist { margin: 0 0 8px; overflow-wrap: break-word; }
 .cmp-swap,
 .cmp-more,
 .cmp-add {

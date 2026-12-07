@@ -196,11 +196,40 @@
     return diff / scale > PACK_SLACK;
   }
 
+  function posNum(n) {
+    return typeof n === 'number' && isFinite(n) && n > 0;
+  }
+
+  /* Shelf reference only. same, different, or unknown. */
+  function packRelation(c, entry) {
+    var left, right, diff, scale, gap;
+    if (!entry || !c) return 'unknown';
+    if (!posNum(entry.price_cents) || !posNum(entry.unit_cents)) return 'unknown';
+    if (!posNum(c.cents) || !posNum(c.unit_cents)) return 'unknown';
+    if (typeof entry.unit_label !== 'string' || !entry.unit_label) return 'unknown';
+    if (entry.unit_label !== c.unit_label) return 'unknown';
+    left = entry.price_cents * c.unit_cents;
+    right = c.cents * entry.unit_cents;
+    diff = left > right ? left - right : right - left;
+    scale = left > right ? left : right;
+    if (!(scale > 0)) return 'unknown';
+    gap = diff / scale;
+    if (!isFinite(gap)) return 'unknown';
+    return gap <= PACK_SLACK ? 'same' : 'different';
+  }
+
+  function labelsClash(c, entry) {
+    var a = entry && entry.unit_label;
+    var b = c && c.unit_label;
+    return typeof a === 'string' && typeof b === 'string' && a.length && b.length && a !== b;
+  }
+
   /* Same pack: the pack price has to be lower. A different pack counts only
      when the unit price is lower. */
   function isCheaper(c, entry) {
     var byCents, byUnit;
     if (!entry || typeof c.cents !== 'number') return false;
+    if (labelsClash(c, entry)) return false;
     byCents = typeof entry.price_cents === 'number' && c.cents < entry.price_cents;
     byUnit = typeof c.unit_cents === 'number' && typeof entry.unit_cents === 'number' &&
       c.unit_cents < entry.unit_cents;
@@ -293,6 +322,36 @@
     return storeMap[line] || null;
   }
 
+  function fillCand(c) {
+    if (!c || typeof c !== 'object' || Array.isArray(c)) return null;
+    if (!c.until && typeof c.valid_to === 'string') c.until = c.valid_to;
+    if (typeof c.loyalty !== 'string') c.loyalty = '';
+    if (typeof c.cond !== 'string') c.cond = '';
+    if (c.stock_out !== true) c.stock_out = false;
+    return c;
+  }
+
+  /* A pool index points at doc.pool. A candidate object still passes through. */
+  function resolveOne(raw, pool) {
+    if (typeof raw === 'number' && raw >>> 0 === raw) {
+      if (!pool || raw >= pool.length) return null;
+      raw = pool[raw];
+    }
+    return fillCand(raw);
+  }
+
+  function resolveList(raw, pool) {
+    var list = asList(raw);
+    var indexed = Array.isArray(pool) ? pool : null;
+    var out = [];
+    var i, c;
+    for (i = 0; i < list.length; i++) {
+      c = resolveOne(list[i], indexed);
+      if (c) out.push(c);
+    }
+    return out;
+  }
+
   function validOnes(list, sourceStoreId, opts) {
     var out = [];
     var i;
@@ -338,9 +397,10 @@
     var entry = entryFor(doc, storeId, line);
     var exactList, similarList, best;
     var ctx = normalizeOpts(opts);
+    var pool = doc && doc.pool;
     if (!entry) return {exact: null, similar: []};
-    exactList = validOnes(asList(entry.exact), storeId, ctx);
-    similarList = sortSimilar(validOnes(asList(entry.similar), storeId, ctx));
+    exactList = validOnes(resolveList(entry.exact, pool), storeId, ctx);
+    similarList = sortSimilar(validOnes(resolveList(entry.similar, pool), storeId, ctx));
     best = pickExact(exactList, entry);
     return {exact: best, similar: similarList};
   }
@@ -443,7 +503,7 @@
     if (typeof entry.price_cents === 'number') {
       diff = entry.price_cents - c.cents;
       if (diff > 0) body = body + ' (\u2212' + euroCents(diff) + ')';
-      else if (differentPack(c, entry) && c.unit_cents < entry.unit_cents) {
+      else if (!labelsClash(c, entry) && differentPack(c, entry) && c.unit_cents < entry.unit_cents) {
         unitDiff = entry.unit_cents - c.unit_cents;
         unitLabel = c.unit_label || entry.unit_label;
         body = body + ' (' + unitPriceText(c.unit_cents, c.unit_label) + ', \u2212' +
@@ -557,23 +617,84 @@
     box.appendChild(wrap);
   }
 
+  function ageDays(today, iso) {
+    var a = parseIso(today);
+    var b = parseIso(iso);
+    if (!a || !b) return null;
+    return Math.round((a.getTime() - b.getTime()) / 86400000);
+  }
+
+  function activeShelf(entry, storeId, today) {
+    var shelf, age, rel;
+    if (!entry) return null;
+    shelf = entry.shelf;
+    if (!shelf || typeof shelf !== 'object' || Array.isArray(shelf)) return null;
+    if (typeof shelf.name !== 'string' || !shelf.name) return null;
+    if (typeof shelf.store !== 'string' || !shelf.store || shelf.store === storeId) return null;
+    age = ageDays(today, shelf.checked_at);
+    if (age === null || age > 14) return null;
+    rel = packRelation(shelf, entry);
+    if (rel === 'unknown') return null;
+    return {shelf: shelf, rel: rel};
+  }
+
+  function shelfLine(shelf, entry, rel) {
+    var diff, price, text, note;
+    note = '';
+    if (rel === 'same') {
+      diff = entry.price_cents - shelf.cents;
+      price = euroCents(shelf.cents);
+      if (diff > 0) note = '(\u2212' + euroCents(diff) + ')';
+      else if (diff < 0) note = '(prihranek ' + euroCents(-diff) + ')';
+    } else {
+      diff = entry.unit_cents - shelf.unit_cents;
+      price = unitPriceText(shelf.unit_cents, shelf.unit_label);
+      if (diff > 0) note = '(ceneje na enoto)';
+    }
+    if (diff < 0) text = 'Dobra cena \u00b7 redno v ' + shelf.name + ': ' + price;
+    else text = 'Redna cena v ' + shelf.name + ': ' + price;
+    if (note) return text + ' ' + note;
+    return text;
+  }
+
+  function historyLine(h) {
+    var low, typical, body;
+    if (!h || typeof h !== 'object' || Array.isArray(h)) return '';
+    low = h.is_low === true;
+    typical = typeof h.typical_cents === 'number' && h.typical_cents > 0;
+    if (!low && !typical) return '';
+    if (low) body = 'Najni\u017eja cena (zadnjih 60 dni)';
+    else body = 'Obi\u010dajno ' + euroCents(h.typical_cents);
+    if (low && typical) body = body + ' \u00b7 obi\u010dajno ' + euroCents(h.typical_cents);
+    return body;
+  }
+
   function renderPanel(storeId, line, host, doc) {
     var used = doc || cached;
-    var entry, found, box, node;
+    var entry, found, box, node, ctx, shelf, hist;
     if (!used) return null;
+    ctx = contextOf(host);
     entry = entryFor(used, storeId, line);
-    found = matchDeal(used, storeId, line, contextOf(host));
-    if (!found.exact && !found.similar.length) return null;
+    found = matchDeal(used, storeId, line, ctx);
+    shelf = null;
+    hist = '';
+    if (!found.exact) {
+      shelf = activeShelf(entry, storeId, ctx.today);
+      hist = entry ? historyLine(entry.history) : '';
+    }
+    if (!found.exact && !found.similar.length && !shelf && !hist) return null;
     node = docNode();
     if (!node) return null;
     box = el(node, 'div', 'cmp-box');
     box.setAttribute('data-src-store', storeId);
     box.setAttribute('data-src-line', line);
     if (found.exact && entry) {
-      paintExact(node, box, found.exact, entry, host, storeId, line, contextOf(host).storeById);
+      paintExact(node, box, found.exact, entry, host, storeId, line, ctx.storeById);
     }
+    if (shelf) box.appendChild(el(node, 'p', 'cmp-shelf', shelfLine(shelf.shelf, entry, shelf.rel)));
+    if (hist) box.appendChild(el(node, 'p', 'cmp-hist', hist));
     if (found.similar.length) {
-      paintSimilar(node, box, found.similar, host, storeId, line, contextOf(host).storeById);
+      paintSimilar(node, box, found.similar, host, storeId, line, ctx.storeById);
     }
     return box;
   }
