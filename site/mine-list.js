@@ -17,14 +17,31 @@
     if (mine && mine.parentNode) mine.parentNode.removeChild(mine);
   }
 
-  /* On the stores screen, one button. It opens every ticked line. */
+  /* The store object when its deals may show. Null when this morning's file hid it.
+     A missing dealsOpen (an old host) keeps the row, as before. */
+  function openStoreOf(group) {
+    var store = host.byId(group.storeId);
+    if (!store) store = {id: group.storeId, name: group.storeId};
+    if (host.dealsOpen && !host.dealsOpen(store)) return null;
+    return store;
+  }
+
+  /* On the stores screen, one button. It opens every ticked line that is still on. */
   function paint() {
     var btn;
+    var groups;
+    var i;
+    var any;
     if (!host) return;
     on = false;
     clearButton();
     if (!host.listOn || host.cur()) return;
-    if (!host.tick().list().length) return;
+    groups = host.tick().list();
+    any = false;
+    for (i = 0; i < groups.length; i++) {
+      if (openStoreOf(groups[i])) any = true;
+    }
+    if (!any) return;
     btn = host.el('button', 'shop', 'Moj seznam');
     btn.type = 'button';
     btn.id = 'mine-open';
@@ -48,14 +65,23 @@
     window.scrollTo(0, 0);
   }
 
-  /* Untick takes the row off this screen now, and the total with it. */
+  function isWrap(node) {
+    var name = node && node.className ? String(node.className) : '';
+    return (' ' + name + ' ').indexOf(' deal-wrap ') !== -1;
+  }
+
+  /* Untick takes the row off this screen now, and the total with it.
+     A wrapped row leaves with its photo button and comparison, not as an orphan. */
   function drop(row, store) {
-    var block = row.parentNode;
+    var node = row;
+    var block;
     var mine;
     var tot;
     var sum;
     var rest;
-    if (block) block.removeChild(row);
+    if (row && isWrap(row.parentNode)) node = row.parentNode;
+    block = node ? node.parentNode : null;
+    if (block) block.removeChild(node);
     if (block && !block.querySelector('.pick')) {
       if (block.parentNode) block.parentNode.removeChild(block);
     } else if (block && store) {
@@ -81,16 +107,19 @@
     var store;
     var block;
     var tot;
+    var kept;
     clearLines();
     if (!host.listOn || host.cur()) return;
     groups = host.tick().list();
     if (!groups.length) return;
     mine = host.el('div');
     mine.id = 'mine';
+    kept = 0;
     for (i = 0; i < groups.length; i++) {
       group = groups[i];
-      store = host.byId(group.storeId);
-      if (!store) store = {id: group.storeId, name: group.storeId};
+      store = openStoreOf(group);
+      /* A revoked store is not drawn, and its price is not in the sum. */
+      if (!store) continue;
       block = host.el('section', 'mine-store');
       block.appendChild(host.el('h3', 'mine-name', store.name));
       for (j = 0; j < group.lines.length; j++) {
@@ -102,8 +131,15 @@
         block.appendChild(host.el('p', 'mine-rest', tot.unsummed + ' brez seštevka'));
       }
       mine.appendChild(block);
+      kept = kept + 1;
+    }
+    /* Nothing left on the list: back to the stores. No empty sum, no empty rows. */
+    if (!kept) {
+      if (on && host.showList) host.showList();
+      return;
     }
     host.$('list').parentNode.insertBefore(mine, host.$('list'));
+    if (host.afterMine) host.afterMine();
   }
 
   function glueMeasure(text) {
@@ -160,17 +196,26 @@
     /* The leaflet end, read while the store still has it. A retick after the
        last line was removed must not store until null. */
     var keptUntil = keep ? host.untilOf(store.id) : null;
+    var wrap = host.el('div', 'deal-wrap');
+    wrap.setAttribute('data-line', line);
+    if (store && store.id) wrap.setAttribute('data-store', store.id);
+    wrap.appendChild(row);
     row.addEventListener('click', function () {
       var until = keep ? keptUntil : host.batch();
       var pressed = host.tick().toggle(store.id, line, cents, until);
       if (keep) {
         if (!pressed) drop(row, store);
+        else if (host.syncCompare) host.syncCompare(wrap, store, line);
         return;
       }
       host.markLine(line, pressed);
       host.paintSum();
+      if (host.syncCompare) host.syncCompare(wrap, store, line);
     });
-    return row;
+    try {
+      if (host.syncCompare && host.tick().has(store.id, line)) host.syncCompare(wrap, store, line);
+    } catch (err) {}
+    return wrap;
   }
 
   var api = {
@@ -180,6 +225,7 @@
     leave: function () { on = false; if (host) clearButton(); },
     drop: drop,
     row: pickRow,
+    repaint: paintLines,
     isOn: function () { return on; }
   };
   root.KinDealsMine = api;

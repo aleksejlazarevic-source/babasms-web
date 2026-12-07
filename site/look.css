@@ -555,6 +555,79 @@ h2[class~="section"] {
 
 
 
+/* A deal row plus its photo button and a comparison. The locked .deal rule stays.
+   The divider sits on the wrap so the button can sit under the price. */
+.deal-wrap {
+  border-bottom: 1px solid #C8C6BE;
+  min-width: 0;
+  max-width: 100%;
+}
+.deal-wrap:last-child { border-bottom: 0; }
+.deal-wrap > .pick,
+.deal-wrap > .later-deal { border-bottom: 0; }
+.deal-foot {
+  display: flex;
+  justify-content: flex-end;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0 0 10px;
+}
+.photo-btn {
+  font: inherit;
+  font-size: 18px;
+  font-weight: 700;
+  max-width: 100%;
+  padding: 8px 12px;
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+  background: var(--tag);
+}
+.cmp-box {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 0 0 12px;
+  font-size: 18px;
+  line-height: 1.35;
+  overflow-wrap: break-word;
+}
+.cmp-exact { margin: 0 0 8px; overflow-wrap: break-word; }
+.cmp-swap,
+.cmp-more,
+.cmp-add {
+  font: inherit;
+  font-size: 18px;
+  font-weight: 700;
+  max-width: 100%;
+  margin: 0 8px 8px 0;
+  padding: 8px 12px;
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+  background: var(--paper);
+}
+.cmp-list { width: 100%; max-width: 100%; }
+.cmp-row { margin: 0 0 8px; overflow-wrap: break-word; }
+.photo-modal {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 30;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 24px 16px;
+  background: #111111;
+  color: #FFFFFF;
+  overflow: auto;
+}
+.photo-modal .photo-name { margin: 0; font-size: 28px; font-weight: 700; line-height: 1.2; }
+.photo-modal .photo-price { margin: 8px 0; font-size: 26px; font-weight: 700; }
+.photo-modal .photo-status { margin: 8px 0; font-size: 22px; }
+.photo-modal .photo-img { display: block; max-width: 100%; height: auto; }
+.photo-modal .photo-caption { margin: 8px 0; font-size: 18px; }
+.photo-modal .photo-close { margin-top: 16px; }
+
 /* ---------- The iPhone guide for iOS 26 Safari. It reuses the iOS 27 parts and sits after the pinned rules. */
 
 /* Liquid Glass: a clear, bright piece floating over the page, with a light rim and a soft shadow. */

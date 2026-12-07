@@ -483,7 +483,12 @@
       });
     }
     return getDay(dayIso).then(function (got) {
-      if (got.text != null && !pastBriefCap(got.text, dayIso)) return showText(got.text, dayIso, false, store && store.days);
+      var shownNow;
+      if (got.text != null && !pastBriefCap(got.text, dayIso)) {
+        shownNow = showText(got.text, dayIso, false, store && store.days);
+        if (shownNow && shownNow.kind === 'deals') shownNow.fileDay = dayIso;
+        return shownNow;
+      }
       var fileDay = dayIso;
       var tries = 0;
       var down = got.down;
@@ -498,6 +503,7 @@
           down = down || old.down;
           if (old.text == null || pastBriefCap(old.text, dayIso)) return earlier();
           var shown = showText(old.text, dayIso, true, store && store.days);
+          if (shown && shown.kind === 'deals') shown.fileDay = fileDay;
           return shown.kind === 'deals' ? shown : missing;
         });
       }
@@ -652,6 +658,11 @@
   var resumeName = '';
   var drawnDay = '';
   var PLACE_MS = 250; /* guess: how often a scroll may write her place */
+  /* Folder date of the brief that actually loaded, per store. Photos live beside that file. */
+  var fileDays = {};
+  var wakeReady = false;
+  var probeGen = 0;
+  var compareTask = null;
 
   function tickBook() {
     if (!picks) picks = root.KinDealsPicks.open(root.localStorage);
@@ -686,6 +697,7 @@
      is offline: a saved "show" is ignored. A missing end, or one before today, hides it. */
   function applyState(store, doc, todayIso, reachable) {
     if (store) store.stateShow = false;
+    if (store) store.stateEnd = (doc && typeof doc.end === 'string') ? doc.end : null;
     if (!store || store.auto !== true || !reachable || !doc || typeof doc !== 'object') return false;
     if (doc.show !== true || typeof doc.end !== 'string' || !DAY.test(doc.end)) return false;
     if (doc.end < todayIso) return false;
@@ -1046,7 +1058,7 @@
     parsed = (root.KinDealsPrice && root.KinDealsPrice.parse) ? root.KinDealsPrice.parse(line) : null;
     if (!parsed) {
       row.appendChild(el('span', 'what', displayName(line)));
-      return row;
+      return wrapLine(row, line);
     }
     row.appendChild(el('span', 'what', displayName(parsed.name)));
     cost = el('span', 'cost');
@@ -1067,7 +1079,21 @@
     whenText = laterWhen(parsed, startIso);
     if (whenText) cost.appendChild(el('span', 'when', whenText));
     row.appendChild(cost);
-    return row;
+    return wrapLine(row, line);
+  }
+
+  /* The price row stays a .deal. The wrap holds the divider, the photo button, and a comparison. */
+  function wrapLine(row, line) {
+    var wrap;
+    try {
+      wrap = el('div', 'deal-wrap');
+      wrap.setAttribute('data-line', line);
+      if (current && current.id) wrap.setAttribute('data-store', current.id);
+      wrap.appendChild(row);
+      return wrap;
+    } catch (err) {
+      return row;
+    }
   }
 
   /* Later rows are plain text. A tick would put a price that has not started into the sum. */
@@ -1301,7 +1327,12 @@
     }
     var line = closedLineText(view);
     var key = JSON.stringify(view) + '\n' + line;
-    if (view.type === 'deals' && key === shown) return; /* same lines: leave her place on the page */
+    if (view.type === 'deals' && key === shown) {
+      /* Same lines stay put. A late manifest can still add a photo or a comparison. */
+      if (current) armPhotos(current);
+      armCompare(function () { refreshComparisons(); });
+      return;
+    }
     shown = key;
     if (view.type === 'deals') {
       dealsView = view;
@@ -1311,6 +1342,8 @@
       drawDeals(view.lines, view.later);
       placeClosedLine(line);
       if (LIST_ON) paintSum();
+      if (current) armPhotos(current);
+      armCompare(function () { refreshComparisons(); });
     } else {
       dealsView = null;
       drawMessage(view);
@@ -1330,6 +1363,7 @@
     lastLoad = Date.now();
     loadBatch(day, fetch.bind(root), store).then(function (got) {
       if (current !== store) return; /* she went back while it loaded */
+      if (got && typeof got.fileDay === 'string') fileDays[store.id] = got.fileDay;
       draw(viewOf(got, day));
     }).catch(function () {
       if (current !== store) return;
@@ -1355,6 +1389,7 @@
     if (LIST_ON && placeOn && !resumeHold) placeApi().save(store.id, '', askedDay());
     load(false);
     holdScreen();
+    armCompare(null);
   }
 
   /* Same two tiles as before. Open is button.shop. Closed is div.shop.shut plus a small.
@@ -1381,6 +1416,277 @@
     if (mine && mine.parentNode) mine.parentNode.removeChild(mine);
   }
 
+  /* photos.js and compare.js stay off the first paint. A 404 or a thrown DOM
+     call leaves the deals on the screen. */
+  function ensureExtra(bucket, src, ready, done) {
+    var s;
+    try {
+      if (ready()) {
+        if (done) done();
+        return;
+      }
+      if (done) {
+        if (!bucket.wait) bucket.wait = [];
+        bucket.wait.push(done);
+      }
+      if (bucket.begun) return;
+      bucket.begun = true;
+      if (!document || typeof document.createElement !== 'function' || !document.head
+          || typeof document.head.appendChild !== 'function') {
+        bucket.begun = false;
+        bucket.wait = null;
+        return;
+      }
+      s = document.createElement('script');
+      s.src = src;
+      s.onload = function () {
+        var q = bucket.wait || [];
+        var i;
+        bucket.wait = null;
+        for (i = 0; i < q.length; i++) {
+          try { q[i](); } catch (err) {}
+        }
+      };
+      s.onerror = function () {
+        bucket.begun = false;
+        bucket.wait = null;
+      };
+      document.head.appendChild(s);
+    } catch (err) {
+      bucket.begun = false;
+      bucket.wait = null;
+    }
+  }
+
+  function ensurePhotos(done) {
+    ensureExtra(ensurePhotos, 'photos.js', function () {
+      var api = root.KinDealsPhotos;
+      return !!(api && typeof api.load === 'function' && typeof api.openFor === 'function');
+    }, done);
+  }
+
+  function ensureCompare(done) {
+    ensureExtra(ensureCompare, 'compare.js', function () {
+      var api = root.KinDealsCompare;
+      return !!(api && typeof api.load === 'function' && typeof api.renderPanel === 'function');
+    }, done);
+  }
+
+  function armPhotos(store) {
+    var day;
+    if (!store || !store.id) return;
+    day = fileDays[store.id];
+    if (!day) return;
+    ensurePhotos(function () {
+      var api = root.KinDealsPhotos;
+      var task;
+      if (!api || typeof api.load !== 'function') return;
+      try {
+        task = api.load(store.id, day, fetch.bind(root), PUBLIC);
+      } catch (err) {
+        return;
+      }
+      if (!task || typeof task.then !== 'function') return;
+      task.then(function () {
+        if (fileDays[store.id] !== day) return;
+        stampPhotos(store, day);
+      }, function () {});
+    });
+  }
+
+  function stampPhotos(store, day) {
+    var api = root.KinDealsPhotos;
+    var nodes;
+    var i;
+    var wrap;
+    var line;
+    if (!api || typeof api.has !== 'function') return;
+    if (!document || typeof document.querySelectorAll !== 'function') return;
+    try {
+      nodes = document.querySelectorAll('.deal-wrap');
+    } catch (err) {
+      return;
+    }
+    for (i = 0; i < nodes.length; i++) {
+      wrap = nodes[i];
+      if (!wrap.getAttribute || wrap.getAttribute('data-store') !== store.id) continue;
+      line = wrap.getAttribute('data-line');
+      if (!line || api.has(store.id, day, line) !== true) continue;
+      try { addPhotoButton(wrap, store, day, line); } catch (err2) {}
+    }
+  }
+
+  function addPhotoButton(wrap, store, day, line) {
+    var api = root.KinDealsPhotos;
+    var foot;
+    var btn;
+    var deal;
+    var name = '';
+    var price = '';
+    if (!wrap || typeof wrap.querySelector !== 'function') return;
+    if (wrap.querySelector('.photo-btn')) return;
+    if (!api || api.has(store.id, day, line) !== true) return;
+    foot = el('div', 'deal-foot');
+    btn = el('button', 'photo-btn', 'Pokaži sliko');
+    btn.type = 'button';
+    deal = wrap.querySelector('.what');
+    if (deal) name = deal.textContent || '';
+    deal = wrap.querySelector('.now');
+    if (deal) price = deal.textContent || '';
+    btn.addEventListener('click', function (ev) {
+      if (ev) {
+        if (ev.preventDefault) ev.preventDefault();
+        if (ev.stopPropagation) ev.stopPropagation();
+      }
+      try { api.openFor(store.id, day, line, name, price, btn, document); } catch (err) {}
+    });
+    foot.appendChild(btn);
+    deal = wrap.querySelector('.cmp-box');
+    if (deal && wrap.insertBefore) wrap.insertBefore(foot, deal);
+    else wrap.appendChild(foot);
+  }
+
+  function clearPanel(wrap) {
+    var old;
+    if (!wrap || typeof wrap.querySelector !== 'function') return;
+    old = wrap.querySelector('.cmp-box');
+    if (old && old.parentNode && old.parentNode.removeChild) old.parentNode.removeChild(old);
+  }
+
+  function armCompare(done) {
+    ensureCompare(function () {
+      var api = root.KinDealsCompare;
+      var task;
+      if (!api || typeof api.load !== 'function') {
+        if (done) done();
+        return;
+      }
+      if (!compareTask) {
+        try {
+          compareTask = api.load(fetch.bind(root), PUBLIC);
+        } catch (err) {
+          compareTask = null;
+        }
+        /* A throw, or a value that is not a promise, must not stick.
+           The next tick, open, or wake tries the file again. */
+        if (!compareTask || typeof compareTask.then !== 'function') compareTask = null;
+      }
+      task = compareTask;
+      if (!task) {
+        if (done) done();
+        return;
+      }
+      task.then(function (got) {
+        /* null is "no file yet". Drop it so the next ask can load a new one. */
+        if (compareTask === task && got == null) compareTask = null;
+        if (done) done();
+      }, function () {
+        if (compareTask === task) compareTask = null;
+        if (done) done();
+      });
+    });
+  }
+
+  function syncCompare(wrap, store, line) {
+    var on = false;
+    clearPanel(wrap);
+    if (!wrap || !store || typeof line !== 'string') return;
+    try {
+      on = tickBook().has(store.id, line) === true;
+    } catch (err) {
+      return;
+    }
+    if (!on) return;
+    armCompare(function () {
+      var api;
+      var box;
+      if (!wrap.parentNode) return;
+      try {
+        if (tickBook().has(store.id, line) !== true) return;
+      } catch (err2) {
+        return;
+      }
+      api = root.KinDealsCompare;
+      if (!api || typeof api.renderPanel !== 'function') return;
+      clearPanel(wrap);
+      try {
+        /* The fourth argument is an optional comparison file. The cached one is the page's. */
+        box = api.renderPanel(store.id, line, mineHost());
+      } catch (err3) {
+        return;
+      }
+      if (box) wrap.appendChild(box);
+    });
+  }
+
+  function refreshComparisons() {
+    var nodes;
+    var i;
+    var wrap;
+    var storeId;
+    var line;
+    var store;
+    if (!document || typeof document.querySelectorAll !== 'function') return;
+    try {
+      nodes = document.querySelectorAll('.deal-wrap');
+    } catch (err) {
+      return;
+    }
+    for (i = 0; i < nodes.length; i++) {
+      wrap = nodes[i];
+      if (!wrap.getAttribute) continue;
+      storeId = wrap.getAttribute('data-store');
+      line = wrap.getAttribute('data-line');
+      if (!storeId || !line) continue;
+      store = storeById(storeId);
+      if (!store) store = {id: storeId, name: storeId};
+      syncCompare(wrap, store, line);
+    }
+  }
+
+  function afterMine() {
+    var groups;
+    var i;
+    var store;
+    try {
+      groups = tickBook().list();
+    } catch (err) {
+      groups = [];
+    }
+    for (i = 0; i < groups.length; i++) {
+      store = storeById(groups[i].storeId);
+      if (!store) store = {id: groups[i].storeId, name: groups[i].storeId};
+      armPhotos(store);
+    }
+    refreshComparisons();
+  }
+
+  function reprobeStates() {
+    var gen = ++probeGen;
+    var jobs = [];
+    var i;
+    if (!stores || !stores.length) return Promise.resolve();
+    for (i = 0; i < stores.length; i++) {
+      try { jobs.push(probeStore(stores[i], gen)); } catch (err) {}
+    }
+    return Promise.all(jobs).then(function () {
+      var mineOn;
+      if (gen !== probeGen) return;
+      /* A revoked store must not stay open, and its tile must stop being a button.
+         Moj seznam stays up; its rows are drawn again so a closed store drops out. */
+      mineOn = !!(root.KinDealsMine && root.KinDealsMine.isOn && root.KinDealsMine.isOn());
+      if (current && !dealsOpen(current)) {
+        showList();
+      } else if (mineOn) {
+        paintTiles();
+        if (root.KinDealsMine.repaint) root.KinDealsMine.repaint();
+      } else {
+        paintTiles();
+      }
+      refreshComparisons();
+    }, function () {});
+  }
+
   function mineHost() {
     return {
       el: el, $: $, tick: tickBook, byId: storeById, listOn: LIST_ON,
@@ -1395,7 +1701,10 @@
       STORES: STORES, euroUnit: euroUnit, untilOf: untilOf,
       markLine: markLine, paintSum: paintSum,
       batch: function () { return batchUntil; },
-      showList: showList
+      showList: showList,
+      askedDay: askedDay, today: askedDay, dealsOpen: dealsOpen,
+      storeById: storeById, isOpen: dealsOpen,
+      syncCompare: syncCompare, afterMine: afterMine
     };
   }
 
@@ -1454,16 +1763,9 @@
   /* The store tiles are drawn here. mine-list.js is only the tick button and the
      tick rows, and it is not on the wire while the stylesheet is still arriving.
      A page that never opens the list does not fetch that file. */
-  function showList() {
+  function paintTiles() {
     var list = $('list');
-    current = null;
-    dealsView = null;
-    resumeHold = false;
-    if (LIST_ON) clearSum();
-    clearMine();
-    if (root.KinDealsMine) root.KinDealsMine.leave();
-    dropScreen();
-    shown = '';
+    if (!list) return;
     list.textContent = '';
     stores.forEach(function (store) {
       var item = el('li');
@@ -1499,6 +1801,19 @@
         document.head.appendChild(days);
       }
     } catch (err) {}
+  }
+
+  function showList() {
+    var list = $('list');
+    current = null;
+    dealsView = null;
+    resumeHold = false;
+    if (LIST_ON) clearSum();
+    clearMine();
+    if (root.KinDealsMine) root.KinDealsMine.leave();
+    dropScreen();
+    shown = '';
+    paintTiles();
     list.hidden = false;
     $('store').textContent = STORES;
     $('store').hidden = false;
@@ -1567,15 +1882,35 @@
      A later Ljubljana day drops expired ticks and starts as a fresh open. */
   function wake() {
     var today;
+    var first = !wake.seen;
+    var rolled;
+    var pending;
+    wake.seen = true;
+    /* A later compare.json must not wait on the copy from the last open. */
+    compareTask = null;
+    rolled = false;
     if (LIST_ON && drawnDay) {
       today = askedDay();
       if (today > drawnDay) {
         tickBook().expire(today);
-        chooseStart(false);
-        return;
+        rolled = true;
       }
     }
+    if (rolled) {
+      /* New Ljubljana morning: read every state.json, then choose a store.
+         Yesterday's show must not open a store this morning's file has hidden. */
+      pending = reprobeStates();
+      if (pending && typeof pending.then === 'function') {
+        pending.then(function () { chooseStart(false); }, function () { chooseStart(false); });
+      } else {
+        chooseStart(false);
+      }
+      return;
+    }
     if (document.visibilityState === 'visible' && current && Date.now() - lastLoad > STALE_MS) load(false);
+    /* The first wake is the open itself. A later one re-reads state.json so a
+       store that was revoked while the icon sat in the background drops out. */
+    if (!first && document.visibilityState === 'visible' && wakeReady) reprobeStates();
   }
 
   function releaseSentinel(held) {
@@ -1673,9 +2008,11 @@
       return KNOWN;
     }).then(function (list) {
       stores = byOrder(list);
-      return Promise.all(stores.map(probeStore));
+      /* Second argument is a reprobe generation. Map's index must not be passed as one. */
+      return Promise.all(stores.map(function (store) { return probeStore(store); }));
     }).then(function () {
       var hidden = previewTarget(stores);
+      wakeReady = true;
       if (hidden && canOpen(hidden)) openStore(hidden); /* a private kmalu preview wins */
       else chooseStart(true);
     });
@@ -1703,7 +2040,12 @@
     });
   }
 
-  function probeStore(store) {
+  function probeStore(store, gen) {
+    /* A number gen marks one reprobeStates pass. A slower state.json from an
+       earlier wake must not apply after a later one. The first open passes no gen. */
+    function current() {
+      return typeof gen !== 'number' || gen === probeGen;
+    }
     /* An auto store asks the network for state.json on every open. A saved
        copy is not a show. A store hidden in t2/stores.json (live is not true,
        and not auto) has no public brief. Asking for one 404s on every load.
@@ -1711,6 +2053,7 @@
     if (store.auto === true) {
       var today = isoOf(ljubljanaToday(new Date()));
       return fetch(fresh(stateUrl(store)), {cache: 'no-store'}).then(function (res) {
+        if (!current()) return false;
         if (!res || !res.ok || typeof res.json !== 'function') {
           applyState(store, null, today, true);
           if (previewTarget([store])) return probeBrief(store);
@@ -1719,6 +2062,7 @@
           return false;
         }
         return res.json().then(function (doc) {
+          if (!current()) return false;
           applyState(store, doc, today, true);
           if (!store.stateShow && !previewTarget([store])) {
             store.readable = false;
@@ -1728,6 +2072,7 @@
           return probeBrief(store);
         }, function () {
           /* A 200 that is not JSON must not reject the store list. */
+          if (!current()) return false;
           applyState(store, null, today, false);
           if (previewTarget([store])) return probeBrief(store);
           store.readable = false;
@@ -1735,6 +2080,7 @@
           return false;
         });
       }, function () {
+        if (!current()) return false;
         applyState(store, null, today, false);
         if (previewTarget([store])) return probeBrief(store);
         store.readable = false;
