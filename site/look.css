@@ -342,7 +342,9 @@ button.shop:active::after { border-color: var(--paper); }
   font-size: 20px;
   line-height: 1.2;
   font-weight: 700;
-  letter-spacing: 0.06em;
+  /* -0.06em keeps "OD 30.12. DO RAZPRODAJE ZALOG" on one line at 390.
+     Measured in Chromium, 7 Dec 2026. */
+  letter-spacing: -0.06em;
 }
 .date-band-top { margin-top: 16px; }
 /* The sentence stays for tests that read it. The black strip is what she sees. */
@@ -1248,3 +1250,11 @@ body.pitch:has(.guide-loop) .pitch-scroll {
 .bar-switch svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block}
 .device-iphone-14-pro .device-frame{background:#1c1c1e;border-color:#636366;box-shadow:inset 0 0 4px 2px #d1d1d6,inset 0 0 0 6px #636366}
 .device-iphone-14-pro .device-btns,.device-iphone-14-pro .device-btns::after,.device-iphone-14-pro .device-btns::before,.device-iphone-14-pro .device-power{background:#636366}
+/* Below 370px the 20px strip wraps "OD 30.12. DO RAZPRODAJE ZALOG". 15px measured in Chromium, 7 Dec 2026. */
+@media (max-width: 369px) {
+  .date-band,
+  .opening-band {
+    font-size: 15px;
+    letter-spacing: 0;
+  }
+}
