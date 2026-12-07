@@ -3,18 +3,13 @@
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
-const os = require('node:os');
 const path = require('node:path');
 const vm = require('node:vm');
 const test = require('node:test');
 
 const { SITE, localAssetRefs, siteFileExists } = require('./helpers/site-paths');
 const { assertSwShellPaths } = require('./helpers/site-shell-assert');
-const {
-  SHELL_FILES,
-  OPTIONAL_SHELL_FILES,
-  candidateShellLists,
-} = require('./helpers/published-shell');
+const { SHELL_FILES } = require('./helpers/published-shell');
 
 const SW_PATH = path.join(SITE, 'sw.js');
 const INDEX_PATH = path.join(SITE, 'index.html');
@@ -65,13 +60,95 @@ function normalizeSitePath(p) {
   return p.replace(/^\//, '').split('?')[0];
 }
 
-function shellCacheNameFor(files) {
+function shellCacheName() {
   const hash = crypto.createHash('sha256');
-  for (const name of files) {
+  for (const name of SHELL_FILES) {
     hash.update(name);
     hash.update(fs.readFileSync(path.join(SITE, name)));
   }
   return 'kindeals-' + hash.digest('hex').slice(0, 12);
+}
+
+/** Run site/sw.js fetch handling without the install precache. */
+function loadSwFetch() {
+  const calls = [];
+  const puts = [];
+  let fetchImpl = () => Promise.reject(new Error('offline'));
+  const listeners = {};
+  const boxes = new Map();
+  const self = {
+    addEventListener(type, fn) {
+      listeners[type] = listeners[type] || [];
+      listeners[type].push(fn);
+    },
+    skipWaiting() {},
+    clients: { claim: async () => {} },
+  };
+  const caches = {
+    keys: async () => [...boxes.keys()],
+    delete: async (name) => {
+      boxes.delete(name);
+      return true;
+    },
+    open: async (name) => {
+      if (!boxes.has(name)) boxes.set(name, new Map());
+      const box = boxes.get(name);
+      return {
+        match(req) {
+          const hit = box.get(String(req));
+          if (!hit) return Promise.resolve(undefined);
+          return Promise.resolve(new Response(hit.body, { status: hit.status }));
+        },
+        put(url, res) {
+          const key = String(url);
+          puts.push(key);
+          return res.clone().text().then((body) => {
+            box.set(key, { body, status: res.status });
+          });
+        },
+        addAll() {
+          return Promise.resolve();
+        },
+      };
+    },
+  };
+  const context = {
+    self,
+    caches,
+    fetch(url, opts) {
+      calls.push({ url: String(url), cache: opts && opts.cache });
+      return fetchImpl(url, opts);
+    },
+    URL,
+    Response,
+    Promise,
+    Date,
+    console,
+  };
+  vm.createContext(context);
+  vm.runInContext(readSw(), context, { filename: 'site/sw.js' });
+
+  return {
+    calls,
+    puts,
+    setFetch(fn) {
+      fetchImpl = fn;
+    },
+    async dispatch(request) {
+      let pending = null;
+      let responded = false;
+      const event = {
+        request,
+        respondWith(p) {
+          responded = true;
+          pending = Promise.resolve(p);
+        },
+      };
+      for (const fn of listeners.fetch || []) fn(event);
+      const response = responded ? await pending : null;
+      return { responded, response };
+    },
+  };
 }
 
 test('site/sw.js: CACHE name is present', () => {
@@ -82,10 +159,11 @@ test('site/sw.js: CACHE name is present', () => {
 
 test('site/sw.js: CACHE is the published shell hash, not the placeholder', () => {
   const source = readSw();
+  assert.equal(SHELL_FILES.length, 17);
+  assert.deepEqual(SHELL_FILES.slice(-2), ['photos.js', 'compare.js']);
   assert.equal(source.includes('kindeals-SHELL'), false);
   const name = parseCacheName(source);
-  const expected = candidateShellLists(SITE).map(shellCacheNameFor);
-  assert.ok(expected.includes(name), `CACHE ${name} not in ${expected.join(', ')}`);
+  assert.equal(name, shellCacheName());
   assert.match(name, /^kindeals-[0-9a-f]{12}$/);
 });
 
@@ -113,23 +191,80 @@ test('validator fails when sw shell path list is empty (temp)', () => {
   );
 });
 
-test('candidateShellLists keeps the 15-file hash until both optional files exist', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'shell-'));
-  try {
-    assert.deepEqual(candidateShellLists(dir), [SHELL_FILES]);
-    fs.writeFileSync(path.join(dir, 'photos.js'), '');
-    assert.deepEqual(candidateShellLists(dir), [SHELL_FILES]);
-    fs.rmSync(path.join(dir, 'photos.js'));
-    fs.writeFileSync(path.join(dir, 'compare.js'), '');
-    assert.deepEqual(candidateShellLists(dir), [SHELL_FILES]);
-    fs.writeFileSync(path.join(dir, 'photos.js'), '');
-    assert.deepEqual(candidateShellLists(dir), [
-      SHELL_FILES,
-      SHELL_FILES.concat(OPTIONAL_SHELL_FILES),
-    ]);
-  } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
+test('site/sw.js: product photo URLs skip respondWith', async () => {
+  const sw = loadSwFetch();
+  sw.setFetch(() => Promise.resolve(new Response('nope', { status: 200 })));
+  const skip = [
+    `https://r2.example/photos/${'a'.repeat(16)}.webp`,
+    `https://r2.example/photos/${'a'.repeat(64)}.webp`,
+    `https://kindeals.example/photos/${'b'.repeat(32)}.webp?fresh=1`,
+  ];
+  for (const url of skip) {
+    const hit = await sw.dispatch({ method: 'GET', url });
+    assert.equal(hit.responded, false, url);
   }
+  assert.equal(sw.calls.length, 0);
+  assert.equal(sw.puts.length, 0);
+
+  const take = [
+    `https://r2.example/photos/${'a'.repeat(15)}.webp`,
+    `https://r2.example/photos/${'a'.repeat(65)}.webp`,
+    `https://r2.example/photos/${'a'.repeat(16)}.jpg`,
+  ];
+  for (const url of take) {
+    const hit = await sw.dispatch({ method: 'GET', url });
+    assert.equal(hit.responded, true, url);
+  }
+  assert.equal(sw.calls.length, take.length);
+});
+
+test('site/sw.js: t/compare.json stays network-only like state.json', async () => {
+  const sw = loadSwFetch();
+  const urls = [
+    'https://kindeals.example/t/compare.json',
+    'https://kindeals.example/t/lidl/state.json',
+  ];
+  for (const url of urls) {
+    const body = 'fresh-' + url;
+    const before = sw.calls.length;
+    sw.setFetch(() => Promise.resolve(new Response(body, { status: 200 })));
+    const hit = await sw.dispatch({ method: 'GET', url });
+    assert.equal(hit.responded, true, url);
+    assert.equal(hit.response.status, 200);
+    assert.equal(await hit.response.text(), body);
+    assert.equal(sw.calls.length, before + 1);
+    const asked = sw.calls[sw.calls.length - 1];
+    assert.match(asked.url, /[?&]fresh=\d+/);
+    assert.equal(asked.cache, 'no-store');
+    assert.equal(sw.puts.some((key) => key.includes(new URL(url).pathname)), false);
+
+    sw.setFetch(() => Promise.reject(new Error('offline')));
+    const miss = await sw.dispatch({ method: 'GET', url });
+    assert.equal(miss.responded, true, url);
+    assert.equal(miss.response.status, 503);
+    assert.equal(await miss.response.text(), '');
+    assert.equal(sw.puts.some((key) => key.includes(new URL(url).pathname)), false);
+  }
+});
+
+test('site/sw.js: cross-origin brief and same-origin files are still intercepted', async () => {
+  const sw = loadSwFetch();
+  const briefUrl = 'https://files.example/t/lidl/2026-12-07/brief-sl.txt';
+  const brief = 'BABASMS1\nKruh 1,99 (2,49)\n';
+  sw.setFetch(() => Promise.resolve(new Response(brief, { status: 200 })));
+  const briefHit = await sw.dispatch({ method: 'GET', url: briefUrl });
+  assert.equal(briefHit.responded, true);
+  assert.equal(await briefHit.response.text(), brief);
+  assert.match(sw.calls[sw.calls.length - 1].url, /brief-sl\.txt/);
+  assert.ok(sw.puts.some((key) => key.includes('brief-sl.txt')));
+
+  const fileUrl = 'https://kindeals.example/look.css';
+  const css = 'body{margin:0}';
+  sw.setFetch(() => Promise.resolve(new Response(css, { status: 200 })));
+  const fileHit = await sw.dispatch({ method: 'GET', url: fileUrl });
+  assert.equal(fileHit.responded, true);
+  assert.equal(await fileHit.response.text(), css);
+  assert.ok(sw.puts.some((key) => key.includes('look.css')));
 });
 
 test('site/sw.js: activate handler deletes caches other than CACHE', () => {
