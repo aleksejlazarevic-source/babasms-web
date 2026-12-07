@@ -34,6 +34,9 @@ function stable(url) {
 
 self.addEventListener('fetch', function (event) {
   if (event.request.method !== 'GET') return;
+  /* An immutable product photo stays a native load. R2 caches it.
+     A brief, including one on another origin, stays network first. */
+  if (/\/photos\/[0-9a-f]{16,64}\.webp$/.test(new URL(event.request.url).pathname)) return;
   if (/\/fonts\/[^/]+\.woff2$/.test(new URL(event.request.url).pathname)) {
     event.respondWith(savedFirst(event.request));
     return;
