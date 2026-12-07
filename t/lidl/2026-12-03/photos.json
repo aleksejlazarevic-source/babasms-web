@@ -2,30 +2,6 @@
   "v": 1,
   "base_url": "https://pub-8f3b243b84234e0cb50757da9ee28c73.r2.dev",
   "items": {
-    "Pasulj s klobaso 2,89 (3,45)": {
-      "f": "photos/b2df6538c2e0d570b65d5d988dedb7f9.webp",
-      "w": 380,
-      "h": 285,
-      "ex": false
-    },
-    "Klementine 1,39 (1,99)": {
-      "f": "photos/9b03d47ad06992eee44e8a48e094d3ba.webp",
-      "w": 380,
-      "h": 285,
-      "ex": false
-    },
-    "Instant juha 1,69 (1,99)": {
-      "f": "photos/8eb180d464632ca1bbcf778c1ff668b5.webp",
-      "w": 380,
-      "h": 285,
-      "ex": false
-    },
-    "Lizike 1,35 (1,49)": {
-      "f": "photos/c976a089d69c76b45d0883938ea4173a.webp",
-      "w": 380,
-      "h": 285,
-      "ex": false
-    },
     "Mleto mešano meso 3,69 (4,99)+": {
       "f": "photos/e6a377854ebdfeb0247b33b58c10940a.webp",
       "w": 380,
@@ -62,6 +38,12 @@
       "h": 285,
       "ex": false
     },
+    "Pasulj s klobaso 2,89 (3,45)": {
+      "f": "photos/b2df6538c2e0d570b65d5d988dedb7f9.webp",
+      "w": 380,
+      "h": 285,
+      "ex": false
+    },
     "Dimljena skuta 1,39 (1,99)": {
       "f": "photos/b50257e6437e61bb36da017ebac1006b.webp",
       "w": 380,
@@ -82,6 +64,12 @@
     },
     "Zelene olive polnjene s papriko 1,99 (2,69)": {
       "f": "photos/ab928644e728cbee7dc26b83b1488150.webp",
+      "w": 380,
+      "h": 285,
+      "ex": false
+    },
+    "Klementine 1,39 (1,99)": {
+      "f": "photos/9b03d47ad06992eee44e8a48e094d3ba.webp",
       "w": 380,
       "h": 285,
       "ex": false
@@ -134,8 +122,20 @@
       "h": 285,
       "ex": false
     },
+    "Instant juha 1,69 (1,99)": {
+      "f": "photos/8eb180d464632ca1bbcf778c1ff668b5.webp",
+      "w": 380,
+      "h": 285,
+      "ex": false
+    },
     "Micelarna voda 1,29 (2,18)+": {
       "f": "photos/3dfd10501c66e39419d2bb9cc04805b5.webp",
+      "w": 380,
+      "h": 285,
+      "ex": false
+    },
+    "Lizike 1,35 (1,49)": {
+      "f": "photos/c976a089d69c76b45d0883938ea4173a.webp",
       "w": 380,
       "h": 285,
       "ex": false

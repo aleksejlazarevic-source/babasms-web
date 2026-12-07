@@ -5319,24 +5319,7 @@
         "price_cents": 75,
         "unit_cents": 75,
         "unit_label": "€/kg",
-        "exact": [
-          {
-            "store": "tus",
-            "name": "Tuš",
-            "line": "PŠENIČNA BELA MOKA tip 500, Mlinotest, 4 x 1 kg 2,49 od 2.12. do 8.12.",
-            "display": "PŠENIČNA BELA MOKA tip 500, Mlinotest, 4 x 1 kg",
-            "cents": 249,
-            "summable_cents": 249,
-            "unit_cents": 62,
-            "unit_label": "€/kg",
-            "loyalty": "Tuš klub",
-            "cond": "",
-            "valid_from": "2026-12-02",
-            "valid_to": "2026-12-08",
-            "until": "2026-12-08",
-            "stock_out": false
-          }
-        ],
+        "exact": [],
         "similar": [
           {
             "store": "tus",
