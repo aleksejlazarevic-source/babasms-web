@@ -1,0 +1,595 @@
+/* Cross-store cheaper hints. The page does not load this file yet.
+   ES5 so an iPhone 7 Plus can run it. A candidate is shown only when its
+   store is open, its dates cover today, and a Hofer stock-out has not
+   passed the day before the next drop. */
+(function (root) {
+  'use strict';
+
+  var DAY = /^\d{4}-\d{2}-\d{2}$/;
+  var DAY_NAME = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+  /* Same pack when the implied quantity (cents / unit cents) is within 5%.
+     (guess, 7 Dec 2026) */
+  var PACK_SLACK = 0.05;
+  var cached = null;
+
+  function pad(n) {
+    return (n < 10 ? '0' : '') + n;
+  }
+
+  function parseIso(iso) {
+    var p;
+    if (!DAY.test(iso)) return null;
+    p = iso.split('-');
+    return new Date(Date.UTC(+p[0], +p[1] - 1, +p[2]));
+  }
+
+  function isoOf(d) {
+    return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate());
+  }
+
+  function addDays(d, n) {
+    return new Date(d.getTime() + n * 86400000);
+  }
+
+  /* Day before the next named drop after start. Monday is 0 in DAY_NAME.
+     Sunday is 0 in getUTCDay. Twin of page/deals.js stockHideAfter. */
+  function stockHideAfter(startIso, storeDays) {
+    var start = parseIso(startIso);
+    var drops = {};
+    var found = false;
+    var i, name, index, cursor;
+    if (!start || !Array.isArray(storeDays) || !storeDays.length) return null;
+    if (isNaN(start.getTime())) return null;
+    for (i = 0; i < storeDays.length; i++) {
+      name = String(storeDays[i] || '').toLowerCase();
+      index = DAY_NAME.indexOf(name);
+      if (index < 0) continue;
+      drops[(index + 1) % 7] = true;
+      found = true;
+    }
+    if (!found) return null;
+    cursor = addDays(start, 1);
+    for (i = 0; i < 8; i++) {
+      if (drops[cursor.getUTCDay()]) return isoOf(addDays(cursor, -1));
+      cursor = addDays(cursor, 1);
+    }
+    return null;
+  }
+
+  function euroCents(n) {
+    var api = root.KinDealsPrice;
+    var frac, whole, fracText;
+    if (api && typeof api.euroCents === 'function') return api.euroCents(n);
+    frac = n % 100;
+    whole = (n - frac) / 100;
+    fracText = String(frac);
+    if (fracText.length < 2) fracText = '0' + fracText;
+    return String(whole) + ',' + fracText + '\u00a0\u20ac';
+  }
+
+  function formatName(line) {
+    var api = root.KinDealsPrice;
+    if (api && typeof api.formatName === 'function') return api.formatName(line);
+    return line;
+  }
+
+  function unitPriceText(cents, label) {
+    var text = euroCents(cents);
+    var tail = '\u00a0\u20ac';
+    if (typeof label === 'string' && label.length && label.charAt(0) === '\u20ac') {
+      if (text.slice(text.length - tail.length) === tail) {
+        return text.slice(0, text.length - tail.length) + '\u00a0' + label;
+      }
+    }
+    if (typeof label === 'string' && label.length) return text + '\u00a0' + label;
+    return text;
+  }
+
+  function docNode() {
+    if (root.document && root.document.createElement) return root.document;
+    if (typeof document !== 'undefined' && document.createElement) return document;
+    return null;
+  }
+
+  function el(doc, tag, cls, text) {
+    var node = doc.createElement(tag);
+    if (cls) node.className = cls;
+    if (text != null) node.textContent = text;
+    return node;
+  }
+
+  function textNode(doc, value) {
+    return doc.createTextNode(value == null ? '' : String(value));
+  }
+
+  function onClick(node, fn) {
+    node.addEventListener('click', function (ev) {
+      if (ev) {
+        if (ev.preventDefault) ev.preventDefault();
+        if (ev.stopPropagation) ev.stopPropagation();
+      }
+      fn();
+    });
+  }
+
+  function asList(raw) {
+    if (!Array.isArray(raw)) return [];
+    return raw.slice();
+  }
+
+  function normalizeOpts(opts) {
+    var today = opts && opts.today;
+    var storeById = opts && opts.storeById;
+    var isOpen = opts && opts.isOpen;
+    if (typeof today === 'function') today = today();
+    if (typeof today !== 'string') today = '';
+    return {
+      today: today,
+      storeById: typeof storeById === 'function' ? storeById : null,
+      isOpen: typeof isOpen === 'function' ? isOpen : null
+    };
+  }
+
+  function contextOf(host) {
+    var bag = host && host.opts && typeof host.opts === 'object' ? host.opts : null;
+    var today = '';
+    var storeById = null;
+    var isOpen = null;
+    if (bag) {
+      today = bag.today;
+      storeById = bag.storeById || bag.byId;
+      isOpen = bag.isOpen || bag.dealsOpen;
+    }
+    if (typeof today === 'function') today = today();
+    if (typeof today !== 'string' || !today) {
+      if (host && typeof host.today === 'function') today = host.today();
+      else if (host && typeof host.today === 'string') today = host.today;
+      else if (host && typeof host.askedDay === 'function') today = host.askedDay();
+      else today = '';
+    }
+    if (typeof storeById !== 'function' && host) storeById = host.storeById || host.byId;
+    if (typeof isOpen !== 'function' && host) isOpen = host.isOpen || host.dealsOpen;
+    return normalizeOpts({today: today, storeById: storeById, isOpen: isOpen});
+  }
+
+  function storeOpen(isOpen, store) {
+    try {
+      return isOpen(store) === true;
+    } catch (err) {
+      return false;
+    }
+  }
+
+  function isValidCandidate(c, sourceStoreId, opts) {
+    var today = opts.today;
+    var target, hide;
+    if (!DAY.test(today)) return false;
+    if (!c || typeof c.store !== 'string' || !c.store || c.store === sourceStoreId) return false;
+    if (typeof c.line !== 'string' || c.line.length === 0) return false;
+    if (!opts.storeById || !opts.isOpen) return false;
+    target = opts.storeById(c.store);
+    if (!target || !storeOpen(opts.isOpen, target)) return false;
+    if (typeof target.stateEnd === 'string') {
+      if (!DAY.test(target.stateEnd) || target.stateEnd < today) return false;
+    }
+    if (typeof c.valid_from !== 'string' || typeof c.valid_to !== 'string') return false;
+    if (!DAY.test(c.valid_from) || !DAY.test(c.valid_to)) return false;
+    if (c.valid_from > today || c.valid_to < today) return false;
+    if (c.stock_out === true) {
+      if (!Array.isArray(target.days) || !target.days.length) return false;
+      hide = stockHideAfter(c.valid_from, target.days);
+      if (!hide || today > hide) return false;
+    }
+    return true;
+  }
+
+  function differentPack(c, entry) {
+    var left, right, diff, scale;
+    if (typeof entry.price_cents !== 'number' || typeof entry.unit_cents !== 'number') return false;
+    if (typeof c.cents !== 'number' || typeof c.unit_cents !== 'number') return false;
+    if (entry.unit_cents <= 0 || c.unit_cents <= 0) return false;
+    left = entry.price_cents * c.unit_cents;
+    right = c.cents * entry.unit_cents;
+    diff = left > right ? left - right : right - left;
+    scale = left > right ? left : right;
+    if (scale <= 0) return false;
+    return diff / scale > PACK_SLACK;
+  }
+
+  /* Same pack: the pack price has to be lower. A different pack counts only
+     when the unit price is lower. */
+  function isCheaper(c, entry) {
+    var byCents, byUnit;
+    if (!entry || typeof c.cents !== 'number') return false;
+    byCents = typeof entry.price_cents === 'number' && c.cents < entry.price_cents;
+    byUnit = typeof c.unit_cents === 'number' && typeof entry.unit_cents === 'number' &&
+      c.unit_cents < entry.unit_cents;
+    if (differentPack(c, entry)) return byUnit;
+    return byCents;
+  }
+
+  function beats(a, b) {
+    var ac = typeof a.cents === 'number' ? a.cents : 2147483647;
+    var bc = typeof b.cents === 'number' ? b.cents : 2147483647;
+    var au, bu;
+    if (ac !== bc) return ac < bc;
+    au = typeof a.unit_cents === 'number' ? a.unit_cents : 2147483647;
+    bu = typeof b.unit_cents === 'number' ? b.unit_cents : 2147483647;
+    if (au !== bu) return au < bu;
+    if (!a.loyalty && b.loyalty) return true;
+    return false;
+  }
+
+  function loyaltyText(c) {
+    if (!c || typeof c.loyalty !== 'string' || c.loyalty.length === 0) return '';
+    return c.loyalty;
+  }
+
+  function condText(c) {
+    if (!c || typeof c.cond !== 'string' || c.cond.length === 0) return '';
+    return c.cond;
+  }
+
+  function shownProduct(c) {
+    if (c && typeof c.display === 'string' && c.display.length) return c.display;
+    return formatName(c.line);
+  }
+
+  function storeLabel(c, storeById) {
+    var store;
+    if (c && typeof c.name === 'string' && c.name.length) return c.name;
+    if (typeof storeById === 'function') {
+      store = storeById(c.store);
+      if (store && typeof store.name === 'string' && store.name.length) return store.name;
+    }
+    return c && c.store ? String(c.store) : '';
+  }
+
+  function summableOf(c) {
+    if (c && typeof c.summable_cents === 'number') return c.summable_cents;
+    return null;
+  }
+
+  function untilOfCand(c) {
+    if (!c) return null;
+    if (c.until) return c.until;
+    if (c.valid_to) return c.valid_to;
+    return null;
+  }
+
+  /* picks.js stores until on the whole store. expire() then drops every tick
+     once today passes it, so a shorter deal must not move that date earlier. */
+  function latestIso(a, b, c) {
+    var best = null;
+    var list = [a, b, c];
+    var i, item;
+    for (i = 0; i < list.length; i++) {
+      item = list[i];
+      if (typeof item !== 'string' || !DAY.test(item)) continue;
+      if (best === null || item > best) best = item;
+    }
+    return best;
+  }
+
+  function safeUntil(host, cand) {
+    var hostUntil = null;
+    var stateEnd = null;
+    var ctx, target;
+    if (!cand) return null;
+    if (host && typeof host.untilOf === 'function') hostUntil = host.untilOf(cand.store);
+    ctx = contextOf(host);
+    if (ctx.storeById) {
+      target = ctx.storeById(cand.store);
+      if (target && typeof target.stateEnd === 'string') stateEnd = target.stateEnd;
+    }
+    return latestIso(hostUntil, stateEnd, untilOfCand(cand));
+  }
+
+  function entryFor(doc, storeId, line) {
+    var storeMap;
+    if (!doc || !doc.by_store || typeof doc.by_store !== 'object') return null;
+    storeMap = doc.by_store[storeId];
+    if (!storeMap || typeof storeMap !== 'object') return null;
+    return storeMap[line] || null;
+  }
+
+  function validOnes(list, sourceStoreId, opts) {
+    var out = [];
+    var i;
+    for (i = 0; i < list.length; i++) {
+      if (isValidCandidate(list[i], sourceStoreId, opts)) out.push(list[i]);
+    }
+    return out;
+  }
+
+  function pickExact(list, entry) {
+    var best = null;
+    var i, c;
+    for (i = 0; i < list.length; i++) {
+      c = list[i];
+      if (!isCheaper(c, entry)) continue;
+      if (!best || beats(c, best)) best = c;
+    }
+    return best;
+  }
+
+  function rankSimilar(c) {
+    if (typeof c.unit_cents === 'number') return c.unit_cents;
+    if (typeof c.cents === 'number') return c.cents;
+    return 0;
+  }
+
+  function sortSimilar(list) {
+    var rows = [];
+    var out = [];
+    var i;
+    for (i = 0; i < list.length; i++) rows.push({c: list[i], i: i});
+    rows.sort(function (a, b) {
+      var ka = rankSimilar(a.c);
+      var kb = rankSimilar(b.c);
+      if (ka !== kb) return ka - kb;
+      return a.i - b.i;
+    });
+    for (i = 0; i < rows.length; i++) out.push(rows[i].c);
+    return out;
+  }
+
+  function matchDeal(doc, storeId, line, opts) {
+    var entry = entryFor(doc, storeId, line);
+    var exactList, similarList, best;
+    var ctx = normalizeOpts(opts);
+    if (!entry) return {exact: null, similar: []};
+    exactList = validOnes(asList(entry.exact), storeId, ctx);
+    similarList = sortSimilar(validOnes(asList(entry.similar), storeId, ctx));
+    best = pickExact(exactList, entry);
+    return {exact: best, similar: similarList};
+  }
+
+  function acceptDoc(doc) {
+    if (!doc || typeof doc !== 'object' || Array.isArray(doc)) return null;
+    if (doc.v !== 1) return null;
+    if (!doc.by_store || typeof doc.by_store !== 'object' || Array.isArray(doc.by_store)) return null;
+    return doc;
+  }
+
+  function load(fetcher, publicBase) {
+    var base = typeof publicBase === 'string' ? publicBase : '';
+    var url = base + 'compare.json?fresh=' + Date.now();
+    var fetchFn = typeof fetcher === 'function' ? fetcher : root.fetch;
+    if (typeof fetchFn !== 'function') return Promise.resolve(null);
+    return Promise.resolve().then(function () {
+      return fetchFn(url, {cache: 'no-store'});
+    }).then(function (res) {
+      if (!res || res.ok !== true || typeof res.json !== 'function') return null;
+      return res.json();
+    }).then(function (doc) {
+      var accepted = acceptDoc(doc);
+      if (!accepted) {
+        cached = null;
+        return null;
+      }
+      cached = accepted;
+      return accepted;
+    }).catch(function () {
+      cached = null;
+      return null;
+    });
+  }
+
+  function forDeal(storeId, line, opts) {
+    return matchDeal(cached, storeId, line, opts);
+  }
+
+  function mineOn() {
+    var mine = root.KinDealsMine;
+    if (!mine || typeof mine.isOn !== 'function') return false;
+    try {
+      return mine.isOn() === true;
+    } catch (err) {
+      return false;
+    }
+  }
+
+  function removePanels(srcStoreId, srcLine) {
+    var doc = docNode();
+    var nodes, found, i, node;
+    if (!doc || typeof doc.querySelectorAll !== 'function') return;
+    nodes = doc.querySelectorAll('.cmp-box');
+    found = [];
+    for (i = 0; i < nodes.length; i++) found.push(nodes[i]);
+    for (i = 0; i < found.length; i++) {
+      node = found[i];
+      if (!node.getAttribute) continue;
+      if (node.getAttribute('data-src-store') !== srcStoreId) continue;
+      if (node.getAttribute('data-src-line') !== srcLine) continue;
+      if (node.parentNode && node.parentNode.removeChild) node.parentNode.removeChild(node);
+    }
+  }
+
+  function swap(host, srcStoreId, srcLine, cand) {
+    var book, srcUntil;
+    if (!host || typeof host.tick !== 'function' || !cand) return;
+    book = host.tick();
+    if (!book || typeof book.has !== 'function' || typeof book.toggle !== 'function') return;
+    if (!book.has(cand.store, cand.line)) {
+      book.toggle(cand.store, cand.line, summableOf(cand), safeUntil(host, cand));
+    }
+    if (book.has(srcStoreId, srcLine)) {
+      srcUntil = null;
+      if (typeof host.untilOf === 'function') srcUntil = host.untilOf(srcStoreId);
+      else if (typeof host.batch === 'function') srcUntil = host.batch();
+      book.toggle(srcStoreId, srcLine, null, srcUntil);
+    }
+    if (mineOn()) {
+      if (typeof root.KinDealsMine.repaint === 'function') root.KinDealsMine.repaint();
+      return;
+    }
+    if (typeof host.markLine === 'function') host.markLine(srcLine, false);
+    if (typeof host.paintSum === 'function') host.paintSum();
+    removePanels(srcStoreId, srcLine);
+  }
+
+  function bookHas(host, storeId, line) {
+    var book;
+    if (!host || typeof host.tick !== 'function') return false;
+    book = host.tick();
+    if (!book || typeof book.has !== 'function') return false;
+    return book.has(storeId, line) === true;
+  }
+
+  function exactSentence(c, entry, label) {
+    var diff, body, unitDiff, unitLabel;
+    body = euroCents(c.cents);
+    if (typeof entry.price_cents === 'number') {
+      diff = entry.price_cents - c.cents;
+      if (diff > 0) body = body + ' (\u2212' + euroCents(diff) + ')';
+      else if (differentPack(c, entry) && c.unit_cents < entry.unit_cents) {
+        unitDiff = entry.unit_cents - c.unit_cents;
+        unitLabel = c.unit_label || entry.unit_label;
+        body = body + ' (' + unitPriceText(c.unit_cents, c.unit_label) + ', \u2212' +
+          unitPriceText(unitDiff, unitLabel) + ')';
+      }
+    }
+    return 'Ceneje v ' + label + ': ' + body;
+  }
+
+  function paintExact(doc, box, c, entry, host, storeId, line, storeById) {
+    var p = el(doc, 'p', 'cmp-exact');
+    var who = loyaltyText(c);
+    var cond = condText(c);
+    var btn = el(doc, 'button', 'cmp-swap', 'Zamenjaj');
+    p.appendChild(textNode(doc, exactSentence(c, entry, storeLabel(c, storeById))));
+    if (who) {
+      p.appendChild(textNode(doc, ' '));
+      p.appendChild(el(doc, 'span', 'who', who));
+    }
+    if (cond) {
+      p.appendChild(textNode(doc, ' '));
+      p.appendChild(el(doc, 'span', 'when', cond));
+    }
+    box.appendChild(p);
+    btn.type = 'button';
+    onClick(btn, function () {
+      swap(host, storeId, line, c);
+    });
+    box.appendChild(btn);
+  }
+
+  function paintSimilarRow(doc, c, host, storeId, line, storeById) {
+    var row = el(doc, 'div', 'cmp-row');
+    var who = loyaltyText(c);
+    var cond = condText(c);
+    var add = el(doc, 'button', 'cmp-add');
+    var btn = el(doc, 'button', 'cmp-swap', 'Zamenjaj');
+    row.appendChild(el(doc, 'span', 'cmp-store', storeLabel(c, storeById)));
+    row.appendChild(textNode(doc, ' '));
+    row.appendChild(el(doc, 'span', 'cmp-what', shownProduct(c)));
+    if (typeof c.cents === 'number') {
+      row.appendChild(textNode(doc, ' '));
+      row.appendChild(el(doc, 'span', 'cmp-cost', euroCents(c.cents)));
+    }
+    if (typeof c.unit_cents === 'number') {
+      row.appendChild(textNode(doc, ' '));
+      row.appendChild(el(doc, 'span', 'cmp-unit', unitPriceText(c.unit_cents, c.unit_label)));
+    }
+    if (who) {
+      row.appendChild(textNode(doc, ' '));
+      row.appendChild(el(doc, 'span', 'who', who));
+    }
+    if (cond) {
+      row.appendChild(textNode(doc, ' '));
+      row.appendChild(el(doc, 'span', 'when', cond));
+    }
+    add.type = 'button';
+    add.textContent = bookHas(host, c.store, c.line) ? 'Dodano' : 'Dodaj';
+    onClick(add, function () {
+      var book;
+      if (bookHas(host, c.store, c.line)) {
+        add.textContent = 'Dodano';
+        return;
+      }
+      if (!host || typeof host.tick !== 'function') return;
+      book = host.tick();
+      if (!book || typeof book.toggle !== 'function') return;
+      book.toggle(c.store, c.line, summableOf(c), safeUntil(host, c));
+      add.textContent = 'Dodano';
+      if (mineOn()) {
+        if (typeof root.KinDealsMine.repaint === 'function') root.KinDealsMine.repaint();
+        return;
+      }
+      if (typeof host.paintSum === 'function') host.paintSum();
+    });
+    btn.type = 'button';
+    onClick(btn, function () {
+      swap(host, storeId, line, c);
+    });
+    row.appendChild(textNode(doc, ' '));
+    row.appendChild(add);
+    row.appendChild(textNode(doc, ' '));
+    row.appendChild(btn);
+    return row;
+  }
+
+  function paintSimilar(doc, box, list, host, storeId, line, storeById) {
+    var more = el(doc, 'button', 'cmp-more', 'Podobno drugje (' + list.length + ')');
+    var wrap = el(doc, 'div', 'cmp-list');
+    var i;
+    more.type = 'button';
+    more.setAttribute('aria-expanded', 'false');
+    wrap.hidden = true;
+    wrap.setAttribute('hidden', '');
+    for (i = 0; i < list.length; i++) {
+      wrap.appendChild(paintSimilarRow(doc, list[i], host, storeId, line, storeById));
+    }
+    onClick(more, function () {
+      var open = more.getAttribute('aria-expanded') === 'true';
+      if (open) {
+        more.setAttribute('aria-expanded', 'false');
+        wrap.hidden = true;
+        wrap.setAttribute('hidden', '');
+      } else {
+        more.setAttribute('aria-expanded', 'true');
+        wrap.hidden = false;
+        wrap.removeAttribute('hidden');
+      }
+    });
+    box.appendChild(more);
+    box.appendChild(wrap);
+  }
+
+  function renderPanel(storeId, line, host, doc) {
+    var used = doc || cached;
+    var entry, found, box, node;
+    if (!used) return null;
+    entry = entryFor(used, storeId, line);
+    found = matchDeal(used, storeId, line, contextOf(host));
+    if (!found.exact && !found.similar.length) return null;
+    node = docNode();
+    if (!node) return null;
+    box = el(node, 'div', 'cmp-box');
+    box.setAttribute('data-src-store', storeId);
+    box.setAttribute('data-src-line', line);
+    if (found.exact && entry) {
+      paintExact(node, box, found.exact, entry, host, storeId, line, contextOf(host).storeById);
+    }
+    if (found.similar.length) {
+      paintSimilar(node, box, found.similar, host, storeId, line, contextOf(host).storeById);
+    }
+    return box;
+  }
+
+  function reset() {
+    cached = null;
+  }
+
+  var api = {
+    load: load,
+    forDeal: forDeal,
+    renderPanel: renderPanel,
+    swap: swap,
+    stockHideAfter: stockHideAfter,
+    reset: reset
+  };
+  root.KinDealsCompare = api;
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+})(typeof window !== 'undefined' ? window : globalThis);
