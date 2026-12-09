@@ -143,6 +143,7 @@ SIRNI NAMAZ ABC classic ali z drobnjakom, 200 g 1,79 (2,77) od 9.12. do 19.12.
 SIR JOŠT PRESIDENT navadni, lahki ali dimljeni 8,49 (14,68) od 9.12. do 19.12.
 SIR APPENZELLER EMMI 21,99 (27,65) od 9.12. do 19.12.
 SIR EMMENTAL ETREZ 9,99 (14,45) od 9.12. do 19.12.
+SIR RACLETTE DE SAVOIE 15,49 (19,95) od 9.12. do 19.12.
 MEDALJONI S SIROM, 180 g 1,29 (1,69) od 9.12. do 19.12.
 POMURSKO MLEJKO POMURSKE MLEKARNE, 1 l 1,08 (1,64) od 9.12. do 19.12.
 JOGURT JOGOBELLA MASCARPONE ALI PANNA COTTA • različni okusi, 150 g 0,49 (0,78) od 9.12. do 19.12.
@@ -238,9 +239,12 @@ KAKOVOSTNO VINO ZGP RDEČE EPOCA "FERDINAND" • suho • 14 % alkohola, 0,75 l 
 KAKOVOSTNO VINO ZGP PAVO RDEČE "DUŠAN KRISTANČIČ" • suho • 14,5 % alkohola, 0,75 l 21,69 (29,98) od 9.12. do 19.12.
 KAKOVOSTNO VINO ZGP PAVO BELO "DUŠAN KRISTANČIČ" • suho, 0,75 l 18,99 (28,98) od 9.12. do 19.12.
 KAKOVOSTNO VINO ZGP REBULA EPOCA "FERDINAND", 0,75 l 20,99 (27,99) od 9.12. do 19.12.
+KAKOVOSTNO VINO ZGP REBULA, SIVI PINOT ali CHARDONNAY “AMALIA MAVRIČ”, 0,75 l 4,59 (5,93) od 9.12. do 19.12.
 KAKOVOSTNO VINO ZGP OTUS RDEČE "ČUK" • suho, 0,75 l 4,98 (9,98) od 9.12. do 19.12.
+KAKOVOSTNO VINO ZGP ZELEN "ČUK" • suho • 12 % alkohola, 0,75 l 6,99 (8,98) od 9.12. do 19.12.
 KAKOVOSTNO VINO ZGP MODRI PINOT "ČUK" • suho, 0,75 l 7,99 (12,48) od 9.12. do 19.12.
 KAKOVOSTNO VINO ZGP BARBERA "ČUK" • suho • 13 % alkohola, 0,75 l 6,98 (9,98) od 9.12. do 19.12.
+KAKOVOSTNO VINO ZGP MALVAZIJA "ČUK" • oranžno vino, 25 dni maceracije, 24 mesecev v lesenih sodih, 0,75 l 18,69 (24,99) od 9.12. do 19.12.
 KAKOVOSTNO VINO ZGP SAUVIGNON ali RUMENI MUŠKAT "ČUK" • suho ali polsladko, 0,75 l 4,98 (9,98) od 9.12. do 19.12.
 KAKOVOSTNO VINO ZGP MALVAZIJA "ZARO" • suho • 13,5 % alkohola, 0,75 l 8,19 (14,97) od 9.12. do 19.12.
 CHÂTEAU PORTAL "HAUT-MÉDOC" • suho, 0,75 l 3,39 (3,99) od 9.12. do 19.12.
@@ -249,6 +253,7 @@ TERRES OCREES "CÔTES DE PROVENCE" • suho • 13 % alkohola, 0,75 l 3,99 (4,99
 CHÂTEAU LAGRAVE CISSAN "LISTRAC-MÉDOC" • suho • 13,5 % alkohola, 0,75 l 6,99 (9,39) od 9.12. do 19.12.
 CHANTET BLANET "BORDEAUX" • sauvignon • suho, 0,75 l 3,19 (3,99) od 9.12. do 19.12.
 LÉO by LÉO "BORDEAUX" • suho, 0,75 l 5,99 (7,69) od 9.12. do 19.12.
+CHANTET BLANET BORDEAUX SUPÉRIEUR "BORDEAUX" • suho • 12,5 % alkohola, 0,75 l 3,19 (3,99) od 9.12. do 19.12.
 ANTOINE BARRIER CHABLIS "BORDEAUX" • suho • 12 % alkohola, 0,75 l 13,79 (15,49) od 9.12. do 19.12.
 CHÂTEAU JEAN BLANC "SAINT-ÉMILION GRAND CRU", 0,75 l 8,69 (10,99) od 9.12. do 19.12.
 
