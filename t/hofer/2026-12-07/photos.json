@@ -1,1 +1,30 @@
-{"v":1,"base_url":"https://pub-8f3b243b84234e0cb50757da9ee28c73.r2.dev","items":{"SLOVENSKO KORENJE, 1 kg 1,29 od 7.12. do 12.12.":{"f":"photos/b6a7f9cebaec73c2614415c10f030b15.webp","w":748,"h":400,"ex":true},"PREMIUM KLEMENTINE • razred I, 900 g 2,79 od 7.12. do 12.12.":{"f":"photos/8993efd24a3abe66659844dc616b09ad.webp","w":800,"h":597,"ex":false},"SLOVENSKI KROMPIR, 2 kg 1,69 od 7.12. do 12.12.":{"f":"photos/17faf85af4b3c738ffd481ed4d9a8624.webp","w":800,"h":519,"ex":false},"KAKI 0,70 od 7.12. do 12.12.":{"f":"photos/f9653feb5410ac52a2006a3da90b378e.webp","w":800,"h":628,"ex":false}}}
+{
+  "v": 1,
+  "base_url": "https://pub-8f3b243b84234e0cb50757da9ee28c73.r2.dev",
+  "items": {
+    "SLOVENSKO KORENJE, 1 kg 1,29 od 7.12. do 12.12.": {
+      "f": "photos/b6a7f9cebaec73c2614415c10f030b15.webp",
+      "w": 748,
+      "h": 400,
+      "ex": true
+    },
+    "PREMIUM KLEMENTINE • razred I, 900 g 2,79 od 7.12. do 12.12.": {
+      "f": "photos/8993efd24a3abe66659844dc616b09ad.webp",
+      "w": 800,
+      "h": 597,
+      "ex": false
+    },
+    "KAKI 0,70 od 7.12. do 12.12.": {
+      "f": "photos/f9653feb5410ac52a2006a3da90b378e.webp",
+      "w": 800,
+      "h": 628,
+      "ex": false
+    },
+    "SLOVENSKI KROMPIR, 2 kg 1,69 od 7.12. do 12.12.": {
+      "f": "photos/17faf85af4b3c738ffd481ed4d9a8624.webp",
+      "w": 800,
+      "h": 519,
+      "ex": false
+    }
+  }
+}
