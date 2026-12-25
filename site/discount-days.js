@@ -1,15 +1,15 @@
 /* Pensioner offers valid today, as one tile on the deals page.
    Dates come from discount-days.json. An offer is on the tile only when the
    viewer's today is inside from/to, inclusive. shown false, a missing date,
-   and the not_included list stay off. The Slovenian frame words are the ones
-   setup-lang.js swaps. (Aleksej, 12 Nov 2026.) */
+   and the not_included list stay off. The deals page stays in Slovenian
+   regardless of the phone's browser language (Aleksej, 25 Dec 2026). */
 (function (root) {
   'use strict';
 
   /* How many days after today may still list an offer. 0 is today only.
      Guess, plan D9, 12 Nov 2026. */
   var SHOW_DAYS_AHEAD = 0;
-  /* The same words as KD_TEXT.sl.pensionerDays. setup-lang.js swaps them. */
+  /* Always shown in Slovenian on deals.html. */
   var TILE_SL = 'Dnevi za upokojence';
   var DAY = /^\d{4}-\d{2}-\d{2}$/;
   var cached = null;
@@ -71,15 +71,7 @@
     return out;
   }
 
-  function frame(slovenian) {
-    var api = root.KinDealsLang;
-    if (api && typeof api.text === 'function') return api.text(slovenian);
-    return slovenian;
-  }
-
   function lineOf(offer) {
-    var lang = root.KinDealsLang && root.KinDealsLang.lang;
-    if (lang === 'en' && offer.sentence_en) return offer.sentence_en;
     return offer.sentence || '';
   }
 
@@ -114,7 +106,7 @@
     if (store) {
       store.textContent = '';
       store.appendChild(daysMark());
-      store.appendChild(words(frame(TILE_SL)));
+      store.appendChild(words(TILE_SL));
       store.hidden = false;
     }
     if (back) back.hidden = false;
@@ -131,29 +123,17 @@
     window.scrollTo(0, 0);
   }
 
-  /* The language file and the offer file load when the store list is drawn.
-     A page that opens one store never asks for them. */
+  /* The offer file loads when the store list is drawn.
+     A page that opens one store never asks for it. */
   var loading = false;
-
-  function loadLang(done) {
-    var script;
-    if (root.KinDealsLang) { done(); return; }
-    script = document.createElement('script');
-    script.src = 'setup-lang.js';
-    script.onload = done;
-    script.onerror = done;
-    document.head.appendChild(script);
-  }
 
   function begin() {
     if (loading || api.ready) return;
     loading = true;
-    loadLang(function () {
-      fetch('discount-days.json', {cache: 'no-store'}).then(function (res) {
-        if (!res.ok) throw new Error('discount-days');
-        return res.json();
-      }).then(markReady).catch(function () { markReady(null); });
-    });
+    fetch('discount-days.json', {cache: 'no-store'}).then(function (res) {
+      if (!res.ok) throw new Error('discount-days');
+      return res.json();
+    }).then(markReady).catch(function () { markReady(null); });
   }
 
   function attachTile(list) {
@@ -178,7 +158,7 @@
     brand = document.createElement('span');
     brand.className = 'shop-brand';
     brand.appendChild(daysMark());
-    brand.appendChild(words(frame(TILE_SL)));
+    brand.appendChild(words(TILE_SL));
     button.appendChild(brand);
     button.addEventListener('click', function () { openDays(offers); });
     item.appendChild(button);

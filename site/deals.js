@@ -411,17 +411,13 @@
     out[0] = out[0].replace('{IME}, ', '').replace('Babi, ', '');
     if (!kept && laterOrder.length) kept = true;
     if (!kept) {
-      var nxt = addDays(windowEnd, 1);
-      var sentence;
-      if (nxt.getUTCDay() === 1) {
-        sentence = sl ? 'Danes ni več veljavnih Lidlovih popustov. Naslednji pridejo v ponedeljek.'
-          : 'No Lidl deals are still on today. The next ones come on Monday.';
-      } else if (nxt.getUTCDay() === 4) {
-        sentence = sl ? 'Danes ni več veljavnih Lidlovih popustov. Naslednji pridejo v četrtek.'
-          : 'No Lidl deals are still on today. The next ones come on Thursday.';
-      } else {
-        throw new Error('the next day is not a send day');
-      }
+      var prev = stockHideAfter(windowEnd, storeDays);
+      var days = (sl ? 'nedeljo,ponedeljek,torek,sredo,četrtek,petek,soboto'
+        : 'Sunday,Monday,Tuesday,Wednesday,Thursday,Friday,Saturday').split(',');
+      var m = (sl ? /to so\s+([^\s]+)\s+popusti/i : /(?:here|these) are\s+([^']+)'s\b/i).exec(out[0]);
+      var who = m && m[1] ? m[1] + (sl ? 'h ' : ' ') : '';
+      var tail = prev ? (sl ? ' Naslednji pridejo v ' : ' The next ones come on ') + days[addDays(prev, 1).getUTCDay()] + '.' : '';
+      var sentence = (sl ? 'Danes ni več veljavnih ' + who + 'popustov.' : 'No ' + who + 'deals are still on today.') + tail;
       return {kind: 'empty', lines: [sentence], later: [], laterLines: laterLines, ended: endedLines};
     }
     if (footer) out = out.concat(['', footer]);
@@ -1455,12 +1451,18 @@
     var src = STORE_LOGOS[storeId];
     if (!src) return null;
     var span = el('span', 'store-logo');
-    span.setAttribute('aria-hidden', 'true');
+    if (span.setAttribute) span.setAttribute('aria-hidden', 'true');
     var img = el('img', 'store-logo-img');
-    img.setAttribute('alt', '');
-    img.setAttribute('src', src);
+    img.alt = '';
+    img.src = src;
     span.appendChild(img);
     return span;
+  }
+
+  function prepend(p, c) {
+    if (!p || !c) return;
+    if (p.insertBefore) p.insertBefore(c, p.firstChild || null);
+    else p.appendChild(c);
   }
 
   /* The phone's own status bar takes the colour of the screen under it. */
@@ -1487,11 +1489,7 @@
     $('list').hidden = true;
     var heading = $('store');
     heading.textContent = store.name;
-    var logo = makeStoreLogo(store.id);
-    if (logo) {
-      if (typeof heading.insertBefore === 'function') heading.insertBefore(logo, heading.firstChild || null);
-      else heading.appendChild(logo);
-    }
+    prepend(heading, makeStoreLogo(store.id));
     heading.hidden = false;
     $('back').hidden = false;
     $('text').textContent = '';
@@ -1883,31 +1881,24 @@
   }
 
   function syncCompare(wrap, store, line) {
-    var on = false;
     clearPanel(wrap);
     if (!wrap || !store || typeof line !== 'string') return;
-    try {
-      on = tickBook().has(store.id, line) === true;
-    } catch (err) {
-      return;
+    function isTicked() {
+      try { return tickBook().has(store.id, line) === true; } catch (e) { return false; }
     }
-    if (!on) return;
+    if (!isTicked()) return;
 
     function buildFreshBox() {
       var api = root.KinDealsCompare;
       if (api && typeof api.renderPanel === 'function') {
-        try { return api.renderPanel(store.id, line, mineHost()); } catch (err3) { return null; }
+        try { return api.renderPanel(store.id, line, mineHost()); } catch (e) { return null; }
       }
       return null;
     }
 
-    /* Wait for real comparison data before showing a verdict chip — never claim "Najceneje tukaj" without data. */
     armCompare(function () {
-      var stillOn = false;
       var box, v, foot, trig;
-      if (!wrap.parentNode) return;
-      try { stillOn = tickBook().has(store.id, line) === true; } catch (err2) { return; }
-      if (!stillOn) return;
+      if (!wrap.parentNode || !isTicked()) return;
       clearPanel(wrap);
       box = buildFreshBox();
       v = verdictForCompare(box);
@@ -1918,18 +1909,12 @@
       trig.type = 'button';
       trig.setAttribute('aria-expanded', 'false');
       trig.addEventListener('click', function (ev) {
-        if (ev) {
-          if (ev.preventDefault) ev.preventDefault();
-          if (ev.stopPropagation) ev.stopPropagation();
-        }
+        if (ev && ev.preventDefault) ev.preventDefault();
+        if (ev && ev.stopPropagation) ev.stopPropagation();
         armCompare(function () {
-          var liveOn = false;
-          var fresh, fv;
-          if (!wrap.parentNode || !trig.parentNode) return;
-          try { liveOn = tickBook().has(store.id, line) === true; } catch (err4) { return; }
-          if (!liveOn) return;
-          fresh = buildFreshBox();
-          fv = verdictForCompare(fresh);
+          if (!wrap.parentNode || !trig.parentNode || !isTicked()) return;
+          var fresh = buildFreshBox();
+          var fv = verdictForCompare(fresh);
           if (!fv) { clearPanel(wrap); return; }
           trig.textContent = fv.label;
           trig.className = fv.cls ? 'cmp-trigger ' + fv.cls : 'cmp-trigger';
@@ -2104,11 +2089,7 @@
       var spec = tileOf(store);
       var row = el(spec.tag, spec.className, store.name);
       row.setAttribute('data-store-id', store.id);
-      var logo = makeStoreLogo(store.id);
-      if (logo) {
-        if (typeof row.insertBefore === 'function') row.insertBefore(logo, row.firstChild || null);
-        else row.appendChild(logo);
-      }
+      prepend(row, makeStoreLogo(store.id));
       if (spec.tag === 'button') {
         row.type = 'button';
         row.addEventListener('click', function () { openStore(store); });
