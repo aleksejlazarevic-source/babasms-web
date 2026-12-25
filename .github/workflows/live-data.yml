@@ -1,0 +1,21 @@
+# babasms-web: the two tests that read the live deals in t/. They fail when a published deal is stale or wrong,
+# whatever the page code is, so they are not part of the required `tests` check.
+# Runs when main publishes deals or page files, never on a pull request. The daily run and its Telegram note are
+# in the babasms repo: .github/workflows/outside-check.yml, job live-web-staleness.
+name: live-data
+on:
+  push:
+    branches: [main]
+    paths: ['t/**', 't2/**', 'site/**', 'tests/**', '.github/workflows/live-data.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  live-data:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+      - run: node --test tests/live-day-dates.test.js tests/lidl-kare-zrezki.test.js
