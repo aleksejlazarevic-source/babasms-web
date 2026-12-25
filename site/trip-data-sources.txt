@@ -1,0 +1,15 @@
+Sources for trip-data.json (made by tools/build_trip_data.py)
+
+Store branches ("stores")
+  © OpenStreetMap contributors, https://www.openstreetmap.org/copyright
+  Licence: Open Database License (ODbL) 1.0, https://opendatacommons.org/licenses/odbl/1-0/
+  Data from: 2026-12-24
+  Branches: lidl 70, tus 93, hofer 93, spar 118, leclerc 2, mercator 243
+  Changes made: only the six chains' grocery stores; one entry per shop; positions rounded to 4 decimals;
+  short labels from the address or the nearest place name.
+
+Border of Slovenia ("si_poly")
+  © OpenStreetMap contributors, relation 218657, ODbL 1.0, read through Nominatim on 2026-12-25
+  Changes made: cut to 79 corners, at most 2.8 km from the full border.
+
+trip-data.json is a derived database and is offered under the same licence, ODbL 1.0.
