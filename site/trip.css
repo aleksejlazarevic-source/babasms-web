@@ -1,0 +1,724 @@
+/* Navigacija sticky bottom bar and Pot in gorivo sheet for Moj seznam.
+   Lazy-loaded only when Moj seznam opens; look.css stays untouched (0 B index delta).
+   Old-Safari safe: flat selectors and explicit box edges only. */
+
+body.has-trip {
+  padding-bottom: calc(128px + env(safe-area-inset-bottom));
+}
+
+/* Sticky bottom Navigacija bar (matches #sum Deep Charcoal aesthetic, z-index 20 above .cmp-bubble [4]). */
+#trip-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  width: 100%;
+  min-height: 64px;
+  margin: 0;
+  padding: 14px var(--side, 20px);
+  padding-bottom: calc(14px + env(safe-area-inset-bottom));
+  border: 0;
+  border-radius: var(--r-card, 20px) var(--r-card, 20px) 0 0;
+  background: #18181B;
+  color: #FFFFFF;
+  box-shadow: 0 -10px 28px -10px rgba(17, 24, 39, 0.38);
+  font-family: inherit;
+  font-size: 20px;
+  line-height: 1.25;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 140ms ease, background-color 140ms ease;
+}
+#trip-bar:active {
+  background: #27272A;
+}
+.trip-bar-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.trip-bar-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.14);
+  color: #FFFFFF;
+}
+.trip-bar-ico svg,
+.trip-head-ico svg,
+.trip-go-ico svg {
+  display: block;
+  width: 20px;
+  height: 20px;
+}
+.trip-bar-title {
+  font-size: clamp(19px, 5.2vw, 21px);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.trip-bar-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  max-width: 100%;
+  min-width: 0;
+}
+.trip-bar-meta {
+  display: inline-block;
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: clamp(15px, 4.2vw, 17px);
+  line-height: 1.2;
+  font-weight: 600;
+  background: rgba(255, 255, 255, 0.15);
+  color: #FFFFFF;
+  overflow-wrap: break-word;
+}
+.trip-bar-meta.is-green {
+  background: #157A3E;
+  color: #FFFFFF;
+}
+.trip-bar-meta.is-closed {
+  background: #B91C1C;
+  color: #FFFFFF;
+}
+.trip-bar-chev {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  flex: none;
+  margin-right: 2px;
+  border-right: 2.5px solid rgba(255, 255, 255, 0.85);
+  border-top: 2.5px solid rgba(255, 255, 255, 0.85);
+  border-radius: 1px;
+  transform: rotate(45deg);
+}
+
+/* Full-height keyboard-safe sheet overlay (z-index 30: above #back [5] & #trip-bar [20], below .photo-modal [45]). */
+#trip-sheet {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  color: #111827;
+}
+.trip-backdrop {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  background: rgba(17, 24, 39, 0.68);
+}
+.trip-panel {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 560px;
+  height: calc(100% - 14px);
+  margin: 14px auto 0;
+  border-radius: 22px 22px 0 0;
+  background: #FFFFFF;
+  box-shadow: 0 -12px 36px rgba(17, 24, 39, 0.28);
+  overflow: hidden;
+}
+.trip-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px clamp(14px, 4.5vw, 20px);
+  border-bottom: 1px solid #E3E6EC;
+  background: #FFFFFF;
+}
+.trip-head-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.trip-head-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  flex: none;
+  border-radius: 12px;
+  background: #18181B;
+  color: #FFFFFF;
+}
+.trip-head-title {
+  margin: 0;
+  font-size: clamp(20px, 5.6vw, 23px);
+  line-height: 1.15;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: #111827;
+}
+.trip-close {
+  flex: none;
+  min-height: 48px;
+  padding: 0 16px;
+  border: 1.5px solid #18181B;
+  border-radius: 13px;
+  background: #FFFFFF;
+  color: #111827;
+  font-family: inherit;
+  font-size: 18px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.trip-close:active {
+  background: #18181B;
+  color: #FFFFFF;
+}
+
+.trip-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 16px clamp(14px, 4.5vw, 20px) calc(28px + env(safe-area-inset-bottom));
+}
+
+/* Cards & status panels inside the sheet. */
+.trip-card {
+  margin: 0 0 14px;
+  padding: 16px;
+  border: 1px solid #E3E6EC;
+  border-radius: 18px;
+  background: #FFFFFF;
+  box-shadow: 0 1px 2px rgba(17, 24, 39, 0.034), 0 6px 16px -10px rgba(17, 24, 39, 0.106);
+}
+.trip-card-soft {
+  background: #F6F7F9;
+  box-shadow: none;
+}
+.trip-card-title {
+  margin: 0 0 6px;
+  font-size: clamp(19px, 5vw, 21px);
+  line-height: 1.25;
+  font-weight: 700;
+  color: #111827;
+}
+.trip-card-text {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.45;
+  color: #465063;
+  overflow-wrap: break-word;
+}
+.trip-privacy {
+  margin: 10px 0 0;
+  font-size: 15px;
+  line-height: 1.35;
+  color: #525B6B;
+}
+
+/* Freshness cue strip. */
+.trip-stale-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin: 0 0 14px;
+  padding: 11px 14px;
+  border: 1px solid #E3E6EC;
+  border-radius: 14px;
+  background: #F6F7F9;
+  font-size: 16px;
+  line-height: 1.35;
+  color: #465063;
+}
+
+/* Buttons & inputs (all inputs >= 16px to prevent iOS Safari zoom). */
+.trip-btn-primary,
+.trip-btn-secondary,
+.trip-btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 10px 16px;
+  border-radius: 14px;
+  font-family: inherit;
+  font-size: 18px;
+  line-height: 1.2;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+  text-align: center;
+}
+.trip-btn-primary {
+  width: 100%;
+  min-height: 54px;
+  border: 0;
+  background: #18181B;
+  color: #FFFFFF;
+}
+.trip-btn-primary:active {
+  background: #27272A;
+}
+.trip-btn-primary:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.trip-btn-secondary {
+  border: 1.5px solid #CBD5E1;
+  background: #FFFFFF;
+  color: #111827;
+}
+.trip-btn-secondary:active {
+  background: #F1F5F9;
+}
+.trip-btn-ghost {
+  border: 0;
+  background: transparent;
+  color: #465063;
+  font-size: 16px;
+  font-weight: 500;
+  min-height: 44px;
+  padding: 6px 10px;
+}
+.trip-btn-small {
+  min-height: 44px;
+  padding: 6px 14px;
+  font-size: 16px;
+}
+.trip-mt-12 {
+  margin-top: 12px;
+}
+
+/* Fuel prompt & settings form. */
+.trip-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+.trip-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+.trip-label {
+  font-size: 16px;
+  line-height: 1.25;
+  font-weight: 600;
+  color: #111827;
+}
+.trip-input {
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  padding: 10px 12px;
+  border: 1.5px solid #CBD5E1;
+  border-radius: 12px;
+  background: #FFFFFF;
+  color: #111827;
+  font-family: inherit;
+  font-size: 18px;
+  line-height: 1.25;
+  font-weight: 600;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.trip-input:focus {
+  outline: none;
+  border-color: #18181B;
+  box-shadow: 0 0 0 2px rgba(24, 24, 27, 0.16);
+}
+.trip-input:disabled {
+  background: #F4F5F7;
+  color: #6B7280;
+}
+.trip-err {
+  margin: 10px 0 0;
+  font-size: 16px;
+  line-height: 1.35;
+  font-weight: 600;
+  color: #B91C1C;
+}
+.trip-ok {
+  margin: 10px 0 0;
+  font-size: 16px;
+  line-height: 1.35;
+  font-weight: 600;
+  color: #157A3E;
+}
+.trip-btn-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.trip-btn-row .trip-btn-primary,
+.trip-btn-row .trip-btn-secondary {
+  flex: 1 1 120px;
+  width: auto;
+  min-height: 48px;
+}
+.trip-walk-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 46px;
+  margin-top: 10px;
+  padding: 8px 14px;
+  border: 1.5px solid #CBD5E1;
+  border-radius: 12px;
+  background: #FFFFFF;
+  color: #111827;
+  font-family: inherit;
+  font-size: 17px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.trip-walk-btn.is-active {
+  border-color: #18181B;
+  background: #18181B;
+  color: #FFFFFF;
+}
+
+/* Whole-trip verdict card. */
+.trip-verdict {
+  margin: 0 0 14px;
+  padding: 16px;
+  border: 1.5px solid #E3E6EC;
+  border-radius: 18px;
+  background: #F6F7F9;
+}
+.trip-verdict.is-green {
+  border-color: #86EFAC;
+  background: #ECFDF3;
+}
+.trip-verdict.is-leaflet {
+  border-color: #CBD5E1;
+  background: #F4F7F5;
+}
+.trip-verdict.is-amber {
+  border-color: #FCD34D;
+  background: #FFFBEB;
+}
+.trip-verdict.is-closed {
+  border-color: #FCA5A5;
+  background: #FEF2F2;
+}
+.trip-verdict-title {
+  margin: 0;
+  font-size: clamp(20px, 5.4vw, 23px);
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: #111827;
+}
+.trip-verdict.is-green .trip-verdict-title {
+  color: #115E32;
+}
+.trip-verdict.is-amber .trip-verdict-title {
+  color: #92400E;
+}
+.trip-verdict.is-closed .trip-verdict-title {
+  color: #B91C1C;
+}
+.trip-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.trip-stat {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  flex: 1 1 92px;
+  min-width: 0;
+  padding: 9px 11px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid rgba(17, 24, 39, 0.08);
+}
+.trip-stat-k {
+  display: block;
+  font-size: 14px;
+  line-height: 1.2;
+  color: #525B6B;
+}
+.trip-stat-v {
+  display: block;
+  margin-top: 2px;
+  font-size: clamp(18px, 4.8vw, 20px);
+  line-height: 1.2;
+  font-weight: 700;
+  color: #111827;
+  white-space: nowrap;
+}
+.trip-verdict-detail {
+  margin: 12px 0 0;
+  font-size: 17px;
+  line-height: 1.45;
+  color: #1F2937;
+  overflow-wrap: break-word;
+}
+.trip-notes {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.trip-notes li {
+  font-size: 16px;
+  line-height: 1.4;
+  color: #465063;
+  overflow-wrap: break-word;
+}
+.trip-footnote {
+  margin: 10px 0 0;
+  font-size: 14px;
+  line-height: 1.35;
+  color: #525B6B;
+}
+
+/* Primary & secondary Maps links. */
+.trip-actions {
+  display: grid;
+  gap: 10px;
+  margin: 0 0 18px;
+}
+.trip-go-primary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 56px;
+  padding: 12px 18px;
+  border-radius: 16px;
+  background: #18181B;
+  color: #FFFFFF;
+  font-size: 19px;
+  line-height: 1.2;
+  font-weight: 700;
+  text-decoration: none;
+  text-align: center;
+  box-shadow: 0 6px 18px -8px rgba(17, 24, 39, 0.45);
+}
+.trip-go-primary:active {
+  background: #27272A;
+}
+.trip-go-secondary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 14px;
+  border: 1.5px solid #CBD5E1;
+  border-radius: 14px;
+  background: #FFFFFF;
+  color: #111827;
+  font-size: 17px;
+  line-height: 1.25;
+  font-weight: 600;
+  text-decoration: none;
+  text-align: center;
+}
+.trip-go-secondary:active {
+  background: #F1F5F9;
+}
+
+/* Ordered stops list. */
+.trip-sec-head {
+  margin: 0 0 10px;
+  font-size: 16px;
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: #525B6B;
+}
+.trip-stops {
+  list-style: none;
+  margin: 0 0 16px;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.trip-stop {
+  padding: 13px 14px;
+  border: 1px solid #E3E6EC;
+  border-radius: 16px;
+  background: #FFFFFF;
+  box-shadow: 0 1px 2px rgba(17, 24, 39, 0.03);
+}
+.trip-stop-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.trip-stop-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border-radius: 999px;
+  background: #18181B;
+  color: #FFFFFF;
+  font-size: 15px;
+  font-weight: 700;
+}
+.trip-stop .store-logo {
+  width: 36px;
+  height: 36px;
+  padding: 4px;
+  border-radius: 10px;
+}
+.trip-stop-info {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.trip-stop-name {
+  display: block;
+  font-size: 19px;
+  line-height: 1.2;
+  font-weight: 700;
+  color: #111827;
+  overflow-wrap: break-word;
+}
+.trip-stop-branch {
+  display: block;
+  margin-top: 2px;
+  font-size: 15px;
+  line-height: 1.3;
+  color: #525B6B;
+  overflow-wrap: break-word;
+}
+.trip-stop-link {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 58px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1.5px solid #18181B;
+  border-radius: 12px;
+  background: #FFFFFF;
+  color: #111827;
+  font-size: 16px;
+  font-weight: 700;
+  text-decoration: none;
+}
+.trip-stop-link:active {
+  background: #18181B;
+  color: #FFFFFF;
+}
+.trip-stop-sub {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid #F1F3F6;
+  font-size: 15px;
+  line-height: 1.4;
+  color: #465063;
+  overflow-wrap: break-word;
+}
+.trip-stop-badge-closed {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 2px 8px;
+  border-radius: 8px;
+  background: #FEE2E2;
+  color: #B91C1C;
+  font-size: 14px;
+  font-weight: 700;
+}
+.trip-stop-warn {
+  margin: 4px 0 0;
+  font-size: 15px;
+  line-height: 1.35;
+  font-weight: 600;
+  color: #92400E;
+}
+
+/* Collapsible Nastavitve goriva. */
+.trip-settings-card {
+  margin: 0;
+  border: 1px solid #E3E6EC;
+  border-radius: 16px;
+  background: #FFFFFF;
+  overflow: hidden;
+}
+.trip-settings-toggle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 10px;
+  width: 100%;
+  min-height: 54px;
+  padding: 12px 16px;
+  border: 0;
+  background: #F6F7F9;
+  color: #111827;
+  font-family: inherit;
+  font-size: 18px;
+  line-height: 1.25;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.trip-settings-summary {
+  font-size: 15px;
+  font-weight: 500;
+  color: #525B6B;
+  margin-left: auto;
+}
+.trip-settings-chev {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  flex: none;
+  margin-left: 4px;
+  border-right: 2px solid #465063;
+  border-bottom: 2px solid #465063;
+  transform: rotate(45deg);
+  transition: transform 180ms ease;
+}
+.trip-settings-toggle[aria-expanded="true"] .trip-settings-chev {
+  transform: rotate(225deg);
+}
+.trip-settings-body {
+  padding: 14px 16px 16px;
+  border-top: 1px solid #E3E6EC;
+  background: #FFFFFF;
+}

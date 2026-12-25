@@ -5,12 +5,18 @@
 (function (root) {
   'use strict';
 
+  if (typeof window !== 'undefined' && root === window && root.KinDealsCompare &&
+      !(typeof module === 'object' && module && module.exports)) {
+    return;
+  }
+
   var DAY = /^\d{4}-\d{2}-\d{2}$/;
   var DAY_NAME = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
   /* Same pack when the implied quantity (cents / unit cents) is within 5%.
      (guess, 7 Dec 2026) */
   var PACK_SLACK = 0.05;
   var cached = null;
+  var loadState = 'pending';
 
   function pad(n) {
     return (n < 10 ? '0' : '') + n;
@@ -426,7 +432,12 @@
     var base = typeof publicBase === 'string' ? publicBase : '';
     var url = base + 'compare.json?fresh=' + Date.now();
     var fetchFn = typeof fetcher === 'function' ? fetcher : root.fetch;
-    if (typeof fetchFn !== 'function') return Promise.resolve(null);
+    if (typeof fetchFn !== 'function') {
+      cached = null;
+      loadState = 'failed';
+      return Promise.resolve(null);
+    }
+    if (!cached) loadState = 'pending';
     return Promise.resolve().then(function () {
       return fetchFn(url, {cache: 'no-store'});
     }).then(function (res) {
@@ -436,12 +447,15 @@
       var accepted = acceptDoc(doc);
       if (!accepted) {
         cached = null;
+        loadState = 'failed';
         return null;
       }
       cached = accepted;
+      loadState = 'ready';
       return accepted;
     }).catch(function () {
       cached = null;
+      loadState = 'failed';
       return null;
     });
   }
@@ -723,6 +737,7 @@
 
   function reset() {
     cached = null;
+    loadState = 'pending';
   }
 
   var api = {
@@ -731,6 +746,11 @@
     renderPanel: renderPanel,
     swap: swap,
     stockHideAfter: stockHideAfter,
+    doc: function () { return cached; },
+    state: function () { return loadState; },
+    packRelation: packRelation,
+    activeShelf: activeShelf,
+    isValidCandidate: isValidCandidate,
     reset: reset
   };
   root.KinDealsCompare = api;

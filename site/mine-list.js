@@ -6,6 +6,156 @@
 
   var host = null;
   var on = false;
+  var tripLoadGen = 0;
+  var tripTimer = 0;
+  var tripCssState = 'idle';
+  var tripCssEl = null;
+  var tripCssAttempt = 0;
+  var tripScriptLoading = false;
+  var tripScriptEl = null;
+  var tripJsAttempt = 0;
+  var TRIP_TIMEOUT_MS = 8000; /* guess: stall guard for trip.js / trip.css */
+
+  function clearTripTimer() {
+    if (tripTimer) {
+      clearTimeout(tripTimer);
+      tripTimer = 0;
+    }
+  }
+
+  function clearTripFallback() {
+    var fb = host && host.$('trip-fallback');
+    if (fb && fb.parentNode) fb.parentNode.removeChild(fb);
+  }
+
+  function showTripFallback() {
+    var list, box, msg, btn;
+    if (!on || !host) return;
+    clearTripFallback();
+    list = host.$('list');
+    if (!list || !list.parentNode) return;
+    box = host.el('div');
+    box.id = 'trip-fallback';
+    box.setAttribute('style', 'margin:12px 0;padding:12px 14px;border:1px solid #CBD5E1;border-radius:14px;background:#FFFFFF;font-size:17px;line-height:1.4;color:#465063;');
+    msg = host.el('p', '', 'Podatkov o trgovinah trenutno ni mogoče naložiti.');
+    msg.setAttribute('style', 'margin:0 0 10px;');
+    btn = host.el('button', '', 'Poskusi znova');
+    btn.type = 'button';
+    btn.setAttribute('style', 'min-height:44px;padding:8px 16px;border:1.5px solid #18181B;border-radius:12px;background:#FFFFFF;color:#111827;font-weight:600;font-size:17px;');
+    btn.addEventListener('click', loadTrip);
+    box.appendChild(msg);
+    box.appendChild(btn);
+    list.parentNode.insertBefore(box, list);
+  }
+
+  function refreshTrip() {
+    try {
+      if (on && root.KinDealsTrip && typeof root.KinDealsTrip.refresh === 'function') {
+        root.KinDealsTrip.refresh();
+      }
+    } catch (err) {}
+  }
+
+  function maybeMountTrip(gen) {
+    if (!on || gen !== tripLoadGen) return;
+    if (!(root.KinDealsTrip && typeof root.KinDealsTrip.mount === 'function')) return;
+    if (tripCssState === 'loading') return;
+    clearTripTimer();
+    clearTripFallback();
+    if (typeof root.KinDealsTrip.isMounted === 'function' && root.KinDealsTrip.isMounted()) return;
+    try {
+      root.KinDealsTrip.mount(host, {cssFailed: tripCssState === 'failed'});
+    } catch (err) {
+      showTripFallback();
+    }
+  }
+
+  function loadTrip() {
+    var gen, link, s, old;
+    if (!on || !host || typeof document === 'undefined' || !document.head) return;
+    tripLoadGen += 1;
+    gen = tripLoadGen;
+    clearTripTimer();
+    clearTripFallback();
+    if (tripCssState !== 'loaded' && tripCssState !== 'loading') {
+      old = document.head.querySelector('link[data-trip-css]');
+      if (old && old.parentNode) old.parentNode.removeChild(old);
+      tripCssAttempt += 1;
+      tripCssState = 'loading';
+      link = document.createElement('link');
+      link.rel = 'stylesheet';
+      link.href = tripCssAttempt > 1 ? 'trip.css?r=' + tripCssAttempt : 'trip.css';
+      link.setAttribute('data-trip-css', '1');
+      tripCssEl = link;
+      link.onload = function () {
+        if (link !== tripCssEl) return;
+        tripCssState = 'loaded';
+        if (!on) return;
+        if (root.KinDealsTrip && typeof root.KinDealsTrip.isMounted === 'function' && root.KinDealsTrip.isMounted()) {
+          if (typeof root.KinDealsTrip.onCssLoaded === 'function') {
+            try { root.KinDealsTrip.onCssLoaded(); } catch (err) {}
+          }
+          return;
+        }
+        maybeMountTrip(tripLoadGen);
+      };
+      link.onerror = function () {
+        if (link !== tripCssEl) return;
+        tripCssState = 'failed';
+        if (on) maybeMountTrip(tripLoadGen);
+      };
+      document.head.appendChild(link);
+    }
+    if (root.KinDealsTrip && typeof root.KinDealsTrip.mount === 'function') {
+      if (tripCssState !== 'loading') {
+        maybeMountTrip(gen);
+        return;
+      }
+    } else if (!tripScriptLoading) {
+      old = document.head.querySelector('script[data-trip-js]');
+      if (old && old.parentNode) old.parentNode.removeChild(old);
+      tripJsAttempt += 1;
+      tripScriptLoading = true;
+      s = document.createElement('script');
+      s.src = tripJsAttempt > 1 ? 'trip.js?r=' + tripJsAttempt : 'trip.js';
+      s.setAttribute('data-trip-js', '1');
+      tripScriptEl = s;
+      s.onload = function () {
+        var isCurrent = (s === tripScriptEl);
+        var ready = !!(root.KinDealsTrip && typeof root.KinDealsTrip.mount === 'function');
+        if (isCurrent || ready) tripScriptLoading = false;
+        if (!on) return;
+        if (ready) {
+          maybeMountTrip(tripLoadGen);
+        } else if (isCurrent) {
+          clearTripTimer();
+          showTripFallback();
+        }
+      };
+      s.onerror = function () {
+        if (s !== tripScriptEl) return;
+        tripScriptLoading = false;
+        tripScriptEl = null;
+        if (s.parentNode) s.parentNode.removeChild(s);
+        if (!on) return;
+        clearTripTimer();
+        showTripFallback();
+      };
+      document.head.appendChild(s);
+    }
+    tripTimer = setTimeout(function () {
+      tripTimer = 0;
+      if (!on || gen !== tripLoadGen) return;
+      if (tripCssState === 'loading') tripCssState = 'failed';
+      if (root.KinDealsTrip && typeof root.KinDealsTrip.mount === 'function') {
+        maybeMountTrip(gen);
+        return;
+      }
+      tripScriptLoading = false;
+      tripScriptEl = null;
+      showTripFallback();
+    }, TRIP_TIMEOUT_MS);
+  }
 
   function clearButton() {
     var btn = host.$('mine-open');
@@ -93,7 +243,10 @@
     host.$('store').appendChild(host.el('span', '', 'Moj seznam'));
     host.$('store').hidden = false;
     paintLines();
-    window.scrollTo(0, 0);
+    if (on) {
+      window.scrollTo(0, 0);
+      loadTrip();
+    }
   }
 
   function isWrap(node) {
@@ -129,6 +282,7 @@
     }
     mine = host.$('mine');
     if (!mine || !mine.querySelector('.pick')) host.showList();
+    else refreshTrip();
   }
 
   function paintLines() {
@@ -178,8 +332,9 @@
       if (on && host.showList) host.showList();
       return;
     }
-    host.$('list').parentNode.insertBefore(mine, host.$('list'));
+    host.$('list').parentNode.insertBefore(mine, host.$('trip-fallback') || host.$('list'));
     if (host.afterMine) host.afterMine();
+    refreshTrip();
   }
 
   function glueMeasure(text) {
@@ -267,7 +422,18 @@
     ready: false,
     use: function (h) { host = h; api.ready = true; },
     paint: paint,
-    leave: function () { on = false; if (host) clearButton(); },
+    leave: function () {
+      on = false;
+      tripLoadGen += 1;
+      clearTripTimer();
+      clearTripFallback();
+      if (host) clearButton();
+      try {
+        if (root.KinDealsTrip && typeof root.KinDealsTrip.unmount === 'function') {
+          root.KinDealsTrip.unmount();
+        }
+      } catch (err) {}
+    },
     drop: drop,
     row: pickRow,
     repaint: paintLines,

@@ -648,6 +648,7 @@
   var batchUntil = null;
   /* page/closed-days.json once it has arrived. Null until then, and after a failed read. */
   var closedDoc = null;
+  var closedState = 'pending';
   /* The deals view on the screen. A message view leaves this empty, so a late file
      does not touch #text while she is reading "missing" or "offline". */
   var dealsView = null;
@@ -663,6 +664,16 @@
   var wakeReady = false;
   var probeGen = 0;
   var compareTask = null;
+  var compareState = 'pending';
+  var COMPARE_TIMEOUT_MS = 8000; /* guess: stall guard for compare.js / compare.json */
+
+  function notifyTrip() {
+    try {
+      if (root.KinDealsTrip && typeof root.KinDealsTrip.refresh === 'function') {
+        root.KinDealsTrip.refresh();
+      }
+    } catch (err) {}
+  }
 
   function bookShelf() {
     return root.localStorage;
@@ -1519,43 +1530,81 @@
 
   /* photos.js and compare.js stay off the first paint. A 404 or a thrown DOM
      call leaves the deals on the screen. */
-  function ensureExtra(bucket, src, ready, done) {
-    var s;
+  function ensureExtra(bucket, src, ready, done, onFail, timeoutMs) {
+    var s, timer, settled;
+    function clearT() {
+      if (timer) {
+        clearTimeout(timer);
+        timer = 0;
+      }
+    }
+    function drain(key) {
+      var q = bucket.wait || [];
+      var i;
+      bucket.wait = null;
+      for (i = 0; i < q.length; i++) {
+        if (q[i][key]) {
+          try { q[i][key](); } catch (err) {}
+        }
+      }
+    }
     try {
       if (ready()) {
         if (done) done();
         return;
       }
-      if (done) {
+      if (done || onFail) {
         if (!bucket.wait) bucket.wait = [];
-        bucket.wait.push(done);
+        bucket.wait.push({ok: done, fail: onFail});
       }
       if (bucket.begun) return;
       bucket.begun = true;
       if (!document || typeof document.createElement !== 'function' || !document.head
           || typeof document.head.appendChild !== 'function') {
         bucket.begun = false;
-        bucket.wait = null;
+        drain('fail');
         return;
       }
+      settled = false;
+      bucket.attempt = (bucket.attempt || 0) + 1;
       s = document.createElement('script');
-      s.src = src;
+      s.src = bucket.attempt > 1 ? src + '?r=' + bucket.attempt : src;
       s.onload = function () {
-        var q = bucket.wait || [];
-        var i;
-        bucket.wait = null;
-        for (i = 0; i < q.length; i++) {
-          try { q[i](); } catch (err) {}
+        if (settled) return;
+        settled = true;
+        clearT();
+        if (ready()) drain('ok');
+        else {
+          bucket.begun = false;
+          drain('fail');
         }
       };
       s.onerror = function () {
+        if (settled) return;
+        settled = true;
+        clearT();
         bucket.begun = false;
-        bucket.wait = null;
+        drain('fail');
       };
+      if (timeoutMs > 0) {
+        timer = setTimeout(function () {
+          if (settled) return;
+          settled = true;
+          timer = 0;
+          if (ready()) {
+            drain('ok');
+            return;
+          }
+          bucket.begun = false;
+          if (s.parentNode) s.parentNode.removeChild(s);
+          drain('fail');
+        }, timeoutMs);
+      }
       document.head.appendChild(s);
     } catch (err) {
+      clearT();
       bucket.begun = false;
-      bucket.wait = null;
+      drain('fail');
     }
   }
 
@@ -1566,11 +1615,11 @@
     }, done);
   }
 
-  function ensureCompare(done) {
+  function ensureCompare(done, onFail) {
     ensureExtra(ensureCompare, 'compare.js', function () {
       var api = root.KinDealsCompare;
       return !!(api && typeof api.load === 'function' && typeof api.renderPanel === 'function');
-    }, done);
+    }, done, onFail, COMPARE_TIMEOUT_MS);
   }
 
   function armPhotos(store) {
@@ -1727,13 +1776,16 @@
     /* Too low on the screen: move the page up by what is missing, so the bubble does not
        cover the name and price it is about. At the very end of the page it opens upward. */
     try {
-      var sumBar = $('sum');
-      var floor = (window.innerHeight || 760) - (sumBar ? sumBar.offsetHeight : 0) - 16;
+      var winH = window.innerHeight || 760;
+      var botBar = $('sum') || $('trip-bar');
+      var botTop = (botBar && !botBar.hidden && botBar.offsetHeight > 0)
+        ? Math.min(winH, botBar.getBoundingClientRect().top) : winH;
+      var floor = botTop - 16;
       var missing = bubble.offsetHeight + wrap.getBoundingClientRect().bottom - 8 - floor;
       var page = document.documentElement;
       var still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       if (missing > 0) {
-        if (page.scrollHeight - window.innerHeight - window.scrollY >= missing) {
+        if (page.scrollHeight - winH - window.scrollY >= missing) {
           window.scrollBy({top: missing, behavior: still ? 'auto' : 'smooth'});
         } else {
           bubble.classList.add('above');
@@ -1758,37 +1810,75 @@
     }
   }
 
+  function settleCompare(next) {
+    compareState = next;
+    notifyTrip();
+  }
+
   function armCompare(done) {
     ensureCompare(function () {
       var api = root.KinDealsCompare;
-      var task;
+      var task, rawTask, settled, timer;
       if (!api || typeof api.load !== 'function') {
+        settleCompare('failed');
         if (done) done();
         return;
       }
       if (!compareTask) {
+        if (compareState !== 'ready') compareState = 'pending';
         try {
-          compareTask = api.load(fetch.bind(root), PUBLIC);
+          rawTask = api.load(fetch.bind(root), PUBLIC);
         } catch (err) {
-          compareTask = null;
+          rawTask = null;
         }
         /* A throw, or a value that is not a promise, must not stick.
            The next tick, open, or wake tries the file again. */
-        if (!compareTask || typeof compareTask.then !== 'function') compareTask = null;
+        if (rawTask && typeof rawTask.then === 'function') {
+          settled = false;
+          compareTask = new Promise(function (resolve) {
+            timer = setTimeout(function () {
+              if (settled) return;
+              settled = true;
+              resolve(null);
+            }, COMPARE_TIMEOUT_MS);
+            rawTask.then(function (got) {
+              if (settled) {
+                if (got != null) settleCompare('ready');
+                return;
+              }
+              settled = true;
+              clearTimeout(timer);
+              resolve(got);
+            }, function () {
+              if (settled) return;
+              settled = true;
+              clearTimeout(timer);
+              resolve(null);
+            });
+          });
+        } else {
+          compareTask = null;
+        }
       }
       task = compareTask;
       if (!task) {
+        settleCompare('failed');
         if (done) done();
         return;
       }
       task.then(function (got) {
         /* null is "no file yet". Drop it so the next ask can load a new one. */
         if (compareTask === task && got == null) compareTask = null;
+        settleCompare(got != null ? 'ready' : 'failed');
         if (done) done();
       }, function () {
         if (compareTask === task) compareTask = null;
+        settleCompare('failed');
         if (done) done();
       });
+    }, function () {
+      settleCompare('failed');
+      if (done) done();
     });
   }
 
@@ -1935,7 +2025,18 @@
       showList: showList,
       askedDay: askedDay, today: askedDay, dealsOpen: dealsOpen,
       storeById: storeById, isOpen: dealsOpen,
-      syncCompare: syncCompare, afterMine: afterMine
+      syncCompare: syncCompare, afterMine: afterMine,
+      closedDoc: function () { return closedDoc; },
+      closedState: function () { return closedState; },
+      armCompare: armCompare,
+      compareState: function () { return compareState; },
+      readSpan: readSpan, isoOf: isoOf,
+      loadTripData: function () {
+        return fetch(fresh('trip-data.json'), {cache: 'no-store'}).then(function (res) {
+          if (!res || !res.ok || typeof res.json !== 'function') return null;
+          return res.json();
+        });
+      }
     };
   }
 
@@ -2203,25 +2304,40 @@
     else if (current) holdScreen();
   }
 
+  function settleClosed(next, doc) {
+    if (doc) closedDoc = doc;
+    closedState = next;
+    notifyTrip();
+  }
+
   /* Same folder as the HTML. Not the storesUrl folder test: that would ask for ../closed-days.json. */
   function loadClosedDays() {
     var pending;
     try {
       pending = fetch(fresh('closed-days.json'), {cache: 'no-store'});
     } catch (err) {
+      settleClosed('failed', null);
       return;
     }
-    if (!pending || typeof pending.then !== 'function') return;
+    if (!pending || typeof pending.then !== 'function') {
+      settleClosed('failed', null);
+      return;
+    }
     pending.then(function (res) {
       if (!res || !res.ok || typeof res.json !== 'function') return null;
       return res.json();
     }).then(function (doc) {
-      if (!doc || typeof doc !== 'object') return;
-      closedDoc = doc;
+      if (!doc || typeof doc !== 'object') {
+        settleClosed('failed', null);
+        return;
+      }
+      settleClosed('ready', doc);
       /* A message view has no dealsView, so this does not touch #text. */
       if (!dealsView || !current) return;
       draw(dealsView);
-    }).catch(function () {});
+    }).catch(function () {
+      settleClosed('failed', null);
+    });
   }
 
   function start() {
