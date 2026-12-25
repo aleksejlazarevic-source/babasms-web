@@ -664,13 +664,17 @@
   var probeGen = 0;
   var compareTask = null;
 
+  function bookShelf() {
+    return root.localStorage;
+  }
+
   function tickBook() {
-    if (!picks) picks = root.KinDealsPicks.open(root.localStorage);
+    if (!picks) picks = root.KinDealsPicks.open(bookShelf());
     return picks;
   }
 
   function placeApi() {
-    if (!placeBook) placeBook = root.KinDealsPlace.open(root.localStorage);
+    if (!placeBook) placeBook = root.KinDealsPlace.open(bookShelf());
     return placeBook;
   }
 
@@ -717,7 +721,7 @@
     var raw;
     var data;
     try {
-      raw = root.localStorage.getItem('kindeals.picks');
+      raw = bookShelf().getItem('kindeals.picks');
     } catch (e) {
       return null;
     }
@@ -784,6 +788,9 @@
       }
     }
     if (!node) return false;
+    if (root.history && 'scrollRestoration' in root.history) {
+      try { root.history.scrollRestoration = 'manual'; } catch (e) {}
+    }
     bar = $('bar').getBoundingClientRect().bottom;
     delta = node.getBoundingClientRect().top - bar;
     window.removeEventListener('scroll', onPlaceScroll);
@@ -844,18 +851,26 @@
   function paintSum() {
     var tot;
     var bar;
-    var text;
+    var left;
     clearSum();
     if (!LIST_ON || !current || !picks) return;
     tot = picks.total(current.id);
     if (!tot.count) return;
-    text = 'Moj seznam: ' + tot.count;
-    if (tot.unsummed < tot.count) {
-      text += ' · Skupaj ' + root.KinDealsPrice.euroCents(tot.cents);
-    }
-    if (tot.unsummed > 0) text += ' · ' + tot.unsummed + ' brez seštevka';
-    bar = el('p', null, text);
+    /* Read as one sentence: "Moj seznam: 2 · Skupaj 4,48 € · 1 brez seštevka". */
+    bar = el('p');
     bar.id = 'sum';
+    left = el('span', 'sum-name', 'Moj seznam');
+    left.appendChild(el('span', 'sr', ': '));
+    left.appendChild(el('span', 'count', String(tot.count)));
+    bar.appendChild(left);
+    if (tot.unsummed < tot.count) {
+      bar.appendChild(el('span', 'sr', ' · Skupaj '));
+      bar.appendChild(el('span', 'sum-total', root.KinDealsPrice.euroCents(tot.cents)));
+    }
+    if (tot.unsummed > 0) {
+      bar.appendChild(el('span', 'sr', ' · '));
+      bar.appendChild(el('span', 'sum-rest', tot.unsummed + ' brez seštevka'));
+    }
     document.body.appendChild(bar);
     document.body.classList.add('has-sum');
   }
@@ -995,7 +1010,7 @@
   /* "200 g" stays on one line. A normal space lets the unit drop by itself. */
   function glueMeasure(text) {
     if (typeof text !== 'string') return text;
-    return text.replace(/(\d)\s+(kg|g|ml|dl|cl|l|kos|kom)\b/gi, '$1\u00a0$2');
+    return text.replace(/(\d)\s+(kg|g|ml|dl|cl|l|kos|kom)\b/gi, '$1\u00a0$2').replace(/(\d) %/g, '$1\u00a0%');
   }
 
   function displayName(text) {
@@ -1015,6 +1030,15 @@
       return ('from ' + shortDate(from) + ' to ' + shortDate(to)).toUpperCase();
     }
     return ('od ' + shortDate(from) + ' do ' + shortDate(to)).toUpperCase();
+  }
+
+  /* The file shouts MESO. The screen says Meso, which is easier to read. The file's
+     own word stays in data-place, so her saved place still finds it. */
+  function sectionHead(name, place) {
+    var api = root.KinDealsPrice;
+    var head = el('h2', 'section', api && api.formatName ? api.formatName(name) : name);
+    head.setAttribute('data-place', place || name);
+    return head;
   }
 
   function hasClass(node, name) {
@@ -1049,6 +1073,7 @@
     var parsed;
     var row;
     var cost;
+    var meta;
     var was;
     var whenText;
     var nowNum;
@@ -1061,6 +1086,7 @@
       return wrapLine(row, line);
     }
     row.appendChild(el('span', 'what', displayName(parsed.name)));
+    meta = el('span', 'meta');
     cost = el('span', 'cost');
     nowNum = parsed.who === 'voucher' ? parsed.till : parsed.now;
     nowUnit = parsed.who === 'voucher' ? '' : parsed.nowUnit;
@@ -1071,25 +1097,29 @@
       was.appendChild(document.createTextNode(euroUnit(parsed.was, parsed.wasUnit)));
       cost.appendChild(was);
     }
-    if (parsed.who === 'plus') cost.appendChild(el('span', 'who', 'z Lidl Plus'));
+    if (parsed.who === 'plus') meta.appendChild(el('span', 'who', 'z Lidl Plus'));
     if (parsed.who === 'voucher') {
-      cost.appendChild(el('span', 'who', 'z bonom ' + root.KinDealsPrice.euro(parsed.now)));
+      meta.appendChild(el('span', 'who', 'z bonom ' + root.KinDealsPrice.euro(parsed.now)));
     }
-    if (current && current.card === true) cost.appendChild(el('span', 'who', 's kartico'));
+    if (current && current.card === true) meta.appendChild(el('span', 'who', 's kartico'));
     whenText = laterWhen(parsed, startIso);
-    if (whenText) cost.appendChild(el('span', 'when', whenText));
+    if (whenText) meta.appendChild(el('span', 'when', whenText));
+    if (parsed.who || whenText || (current && current.card === true)) row.appendChild(meta);
     row.appendChild(cost);
     return wrapLine(row, line);
   }
 
-  /* The price row stays a .deal. The wrap holds the divider, the photo button, and a comparison. */
+  /* The price row stays a .deal. .deal-head pairs the row with the right-aligned inline photo button. */
   function wrapLine(row, line) {
     var wrap;
+    var head;
     try {
       wrap = el('div', 'deal-wrap');
       wrap.setAttribute('data-line', line);
       if (current && current.id) wrap.setAttribute('data-store', current.id);
-      wrap.appendChild(row);
+      head = el('div', 'deal-head');
+      head.appendChild(row);
+      wrap.appendChild(head);
       return wrap;
     } catch (err) {
       return row;
@@ -1105,7 +1135,7 @@
       for (s = 0; s < blocks[b].sections.length; s++) {
         sec = blocks[b].sections[s];
         group = el('section', s === 0 ? 'group date-first' : 'group');
-        if (sec.name) group.appendChild(el('h2', 'section', sec.name));
+        if (sec.name) group.appendChild(sectionHead(sec.name));
         for (n = 0; n < sec.lines.length; n++) group.appendChild(laterDeal(sec.lines[n], blocks[b].start));
         host.appendChild(group);
       }
@@ -1159,8 +1189,7 @@
           group = el('section', (bucket.heading && s === 0) ? 'group date-first' : 'group');
           heading = null;
           if (sec.name) {
-            heading = el('h2', 'section', sec.name);
-            if (bucket.heading) heading.setAttribute('data-place', sec.name + ' ' + bucket.heading);
+            heading = sectionHead(sec.name, bucket.heading ? sec.name + ' ' + bucket.heading : '');
             group.appendChild(heading);
           }
           for (n = 0; n < sec.lines.length; n++) {
@@ -1191,7 +1220,11 @@
           host.appendChild(quiet);
           return;
         }
-        var node = kind === 'deal' && LIST_ON ? pickRow(line, null, false, hideWhen) : el(kind === 'section' || kind === 'later' ? 'h2' : 'p', kind === 'later' ? 'opening-band' : kind, line);
+        var node;
+        if (kind === 'deal' && LIST_ON) node = pickRow(line, null, false, hideWhen);
+        else if (kind === 'section') node = sectionHead(line);
+        else if (kind === 'later') node = el('h2', 'opening-band', line);
+        else node = el('p', kind === 'note' ? 'intro-note' : kind, line);
         if (kind === 'section' || kind === 'later') {
           group = el('section', 'group');
           host.appendChild(group);
@@ -1294,21 +1327,47 @@
     return closedLine(closedDoc, current.id, askedDay(), view.until || '');
   }
 
-  /* After the greeting (or at the top when date-band headers replace the greeting),
-     before the first section. Not a deal line, so it is not in view.lines. */
+  /* "Petek, 25.12.: zaprto; sobota, 26.12.: zaprto." is one sentence to a reader or a
+     test, and one row a day to the eye: the day at the left, zaprto at the right. */
+  function closedNotice(text) {
+    var node = el('div', 'closed-day');
+    var rows = el('div', 'closed-rows');
+    var days = String(text).replace(/\.$/, '').split('; ');
+    var i, cut, row;
+    for (i = 0; i < days.length; i++) {
+      cut = days[i].indexOf(': ');
+      row = el('p', 'closed-row');
+      row.appendChild(el('span', 'closed-date', cut < 0 ? days[i] : days[i].slice(0, cut)));
+      if (cut >= 0) {
+        row.appendChild(el('span', 'sr', ': '));
+        row.appendChild(el('span', 'closed-what', days[i].slice(cut + 2)));
+      }
+      row.appendChild(el('span', 'sr', i < days.length - 1 ? '; ' : '.'));
+      rows.appendChild(row);
+    }
+    node.appendChild(rows);
+    return node;
+  }
+
+  /* Always in the same place: under the dates, before the first section. (It used to jump
+     above the dates in a store whose lines carry their own.) Not a deal line, so it is not
+     in view.lines. */
   function placeClosedLine(text) {
-    var host, i, greet, node;
+    var host, i, greet, band, node;
     if (!text) return;
     host = $('text');
     if (!host || !host.children) return;
     greet = null;
+    band = null;
     for (i = 0; i < host.children.length; i++) {
       if (hasClass(host.children[i], 'greeting')) {
         greet = host.children[i];
         break;
       }
+      if (i === 0 && hasClass(host.children[i], 'date-band-top')) band = host.children[i];
     }
-    node = el('p', 'closed-day', text);
+    greet = greet || band;
+    node = closedNotice(text);
     if (greet && greet.parentNode) {
       if (greet.nextSibling) greet.parentNode.insertBefore(node, greet.nextSibling);
       else greet.parentNode.appendChild(node);
@@ -1371,16 +1430,58 @@
     });
   }
 
+  /* The stores' own logo files, not drawings. Where each came from is in logos/SOURCES.txt. */
+  var STORE_LOGOS = {
+    mercator: 'logos/mercator.svg',
+    hofer: 'logos/hofer.png',
+    lidl: 'logos/lidl.svg',
+    spar: 'logos/spar.png',
+    tus: 'logos/tus.png',
+    leclerc: 'logos/leclerc.svg'
+  };
+
+  function makeStoreLogo(storeId) {
+    var src = STORE_LOGOS[storeId];
+    if (!src) return null;
+    var span = el('span', 'store-logo');
+    span.setAttribute('aria-hidden', 'true');
+    var img = el('img', 'store-logo-img');
+    img.setAttribute('alt', '');
+    img.setAttribute('src', src);
+    span.appendChild(img);
+    return span;
+  }
+
+  /* The phone's own status bar takes the colour of the screen under it. */
+  function tintPhoneBar() {
+    var meta, colour;
+    try {
+      meta = document.querySelector('meta[name="theme-color"]');
+      colour = root.getComputedStyle(document.body).getPropertyValue('--accent-bg').trim();
+      if (meta && /^#[0-9a-f]{6}$/i.test(colour)) meta.setAttribute('content', colour);
+    } catch (err) {}
+  }
+
   function openStore(store) {
     current = store;
     shown = '';
     dealsView = null;
+    if (document.body && typeof document.body.setAttribute === 'function' && store && store.id) {
+      document.body.setAttribute('data-store', store.id);
+    }
+    tintPhoneBar();
     if (LIST_ON) clearSum();
     clearMine();
     if (root.KinDealsMine) root.KinDealsMine.leave();
     $('list').hidden = true;
-    $('store').textContent = store.name;
-    $('store').hidden = false;
+    var heading = $('store');
+    heading.textContent = store.name;
+    var logo = makeStoreLogo(store.id);
+    if (logo) {
+      if (typeof heading.insertBefore === 'function') heading.insertBefore(logo, heading.firstChild || null);
+      else heading.appendChild(logo);
+    }
+    heading.hidden = false;
     $('back').hidden = false;
     $('text').textContent = '';
     $('text').hidden = false;
@@ -1516,9 +1617,19 @@
     }
   }
 
+  function ensureFoot(wrap) {
+    var foot;
+    if (!wrap || typeof wrap.querySelector !== 'function') return null;
+    foot = wrap.querySelector('.deal-foot');
+    if (foot) return foot;
+    foot = el('div', 'deal-foot');
+    wrap.appendChild(foot);
+    return foot;
+  }
+
   function addPhotoButton(wrap, store, day, line) {
     var api = root.KinDealsPhotos;
-    var foot;
+    var head;
     var btn;
     var deal;
     var name = '';
@@ -1526,7 +1637,7 @@
     if (!wrap || typeof wrap.querySelector !== 'function') return;
     if (wrap.querySelector('.photo-btn')) return;
     if (!api || api.has(store.id, day, line) !== true) return;
-    foot = el('div', 'deal-foot');
+    head = wrap.querySelector('.deal-head') || wrap;
     btn = el('button', 'photo-btn', 'Pokaži sliko');
     btn.type = 'button';
     deal = wrap.querySelector('.what');
@@ -1540,17 +1651,111 @@
       }
       try { api.openFor(store.id, day, line, name, price, btn, document); } catch (err) {}
     });
-    foot.appendChild(btn);
-    deal = wrap.querySelector('.cmp-box');
-    if (deal && wrap.insertBefore) wrap.insertBefore(foot, deal);
-    else wrap.appendChild(foot);
+    wrap.classList.add('has-photo');
+    head.appendChild(btn);
+  }
+
+  var outsideBubbleBound = false;
+
+  function closeComparePopover() {
+    var existing = document.getElementById('cmp-bubble');
+    if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
+    var openBtns = document.querySelectorAll('.cmp-trigger[aria-expanded="true"]');
+    for (var i = 0; i < openBtns.length; i++) openBtns[i].setAttribute('aria-expanded', 'false');
+  }
+
+  function bindOutsideBubbleClose() {
+    if (outsideBubbleBound || typeof document === 'undefined') return;
+    outsideBubbleBound = true;
+    document.addEventListener('click', function (ev) {
+      var bubble = document.getElementById('cmp-bubble');
+      if (!bubble) return;
+      var t = ev && ev.target;
+      if (t && (bubble.contains(t) || (t.closest && t.closest('.cmp-trigger')))) return;
+      closeComparePopover();
+    }, true);
+    document.addEventListener('keydown', function (ev) {
+      if (ev && (ev.key === 'Escape' || ev.keyCode === 27)) closeComparePopover();
+    });
+  }
+
+  function verdictForCompare(box) {
+    if (!box) return null;
+    var exact = box.querySelector('.cmp-exact');
+    var exactText = exact ? (exact.textContent || '') : '';
+    /* Up to the colon: "E.Leclercu" has a dot of its own. */
+    var m = exactText.match(/Ceneje v\s+([^:]+):/i);
+    if (m && m[1]) return { label: 'Ceneje v ' + m[1].trim(), cls: 'is-elsewhere' };
+    /* A lower everyday price in another store is cheaper there too. */
+    var shelf = box.querySelector('.cmp-shelf');
+    var shelfText = shelf ? (shelf.textContent || '') : '';
+    m = shelfText.match(/^Redna cena v\s+([^:]+):.*(?:\(\u2212|\(ceneje na enoto\))/);
+    if (m && m[1]) return { label: 'Ceneje v ' + m[1].trim(), cls: 'is-elsewhere' };
+    if (/ceneje v |ceneje:/i.test(exactText)) return { label: 'Ceneje drugje', cls: 'is-elsewhere' };
+    if (/^Dobra cena\b/.test(shelfText)) return { label: 'Najceneje tukaj', cls: 'is-best' };
+    var hist = box.querySelector('.cmp-hist');
+    if (hist && /^Najni\u017eja cena\b/.test(hist.textContent || '')) {
+      return { label: 'Najni\u017eja cena', cls: 'is-best' };
+    }
+    var more = box.querySelector('.cmp-more');
+    if (more && more.textContent) return { label: more.textContent, cls: '' };
+    return { label: 'Primerjava cen', cls: '' };
+  }
+
+  function openComparePopover(wrap, store, line, box, triggerBtn) {
+    var alreadyOpen = triggerBtn && triggerBtn.getAttribute('aria-expanded') === 'true';
+    closeComparePopover();
+    if (alreadyOpen || !box) return;
+    bindOutsideBubbleClose();
+
+    var bubble = el('div', 'cmp-bubble');
+    bubble.id = 'cmp-bubble';
+    bubble.setAttribute('role', 'region');
+    bubble.setAttribute('aria-label', 'Primerjava cen');
+    bubble.appendChild(box);
+
+    wrap.appendChild(bubble);
+    if (triggerBtn) triggerBtn.setAttribute('aria-expanded', 'true');
+
+    /* Podobno drugje makes it taller, so it is fitted again. */
+    fitBubble(bubble, wrap);
+    bubble.addEventListener('click', function () { setTimeout(function () { fitBubble(bubble, wrap); }, 0); }, true);
+  }
+
+  function fitBubble(bubble, wrap) {
+    if (!bubble.parentNode || bubble.classList.contains('above')) return;
+    /* Too low on the screen: move the page up by what is missing, so the bubble does not
+       cover the name and price it is about. At the very end of the page it opens upward. */
+    try {
+      var sumBar = $('sum');
+      var floor = (window.innerHeight || 760) - (sumBar ? sumBar.offsetHeight : 0) - 16;
+      var missing = bubble.offsetHeight + wrap.getBoundingClientRect().bottom - 8 - floor;
+      var page = document.documentElement;
+      var still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (missing > 0) {
+        if (page.scrollHeight - window.innerHeight - window.scrollY >= missing) {
+          window.scrollBy({top: missing, behavior: still ? 'auto' : 'smooth'});
+        } else {
+          bubble.classList.add('above');
+        }
+      }
+    } catch (e) {}
   }
 
   function clearPanel(wrap) {
     var old;
+    var trig;
     if (!wrap || typeof wrap.querySelector !== 'function') return;
+    old = wrap.querySelector('#cmp-bubble');
+    if (old && old.parentNode && old.parentNode.removeChild) old.parentNode.removeChild(old);
     old = wrap.querySelector('.cmp-box');
     if (old && old.parentNode && old.parentNode.removeChild) old.parentNode.removeChild(old);
+    trig = wrap.querySelector('.cmp-trigger');
+    if (trig && trig.parentNode && trig.parentNode.removeChild) trig.parentNode.removeChild(trig);
+    var foot = wrap.querySelector('.deal-foot');
+    if (foot && !foot.querySelector('.photo-btn') && !foot.querySelector('.cmp-trigger') && foot.parentNode) {
+      foot.parentNode.removeChild(foot);
+    }
   }
 
   function armCompare(done) {
@@ -1597,25 +1802,51 @@
       return;
     }
     if (!on) return;
+
+    function buildFreshBox() {
+      var api = root.KinDealsCompare;
+      if (api && typeof api.renderPanel === 'function') {
+        try { return api.renderPanel(store.id, line, mineHost()); } catch (err3) { return null; }
+      }
+      return null;
+    }
+
+    /* Wait for real comparison data before showing a verdict chip — never claim "Najceneje tukaj" without data. */
     armCompare(function () {
-      var api;
-      var box;
+      var stillOn = false;
+      var box, v, foot, trig;
       if (!wrap.parentNode) return;
-      try {
-        if (tickBook().has(store.id, line) !== true) return;
-      } catch (err2) {
-        return;
-      }
-      api = root.KinDealsCompare;
-      if (!api || typeof api.renderPanel !== 'function') return;
+      try { stillOn = tickBook().has(store.id, line) === true; } catch (err2) { return; }
+      if (!stillOn) return;
       clearPanel(wrap);
-      try {
-        /* The fourth argument is an optional comparison file. The cached one is the page's. */
-        box = api.renderPanel(store.id, line, mineHost());
-      } catch (err3) {
-        return;
-      }
-      if (box) wrap.appendChild(box);
+      box = buildFreshBox();
+      v = verdictForCompare(box);
+      if (!v) return;
+      foot = ensureFoot(wrap);
+      if (!foot) return;
+      trig = el('button', v.cls ? 'cmp-trigger ' + v.cls : 'cmp-trigger', v.label);
+      trig.type = 'button';
+      trig.setAttribute('aria-expanded', 'false');
+      trig.addEventListener('click', function (ev) {
+        if (ev) {
+          if (ev.preventDefault) ev.preventDefault();
+          if (ev.stopPropagation) ev.stopPropagation();
+        }
+        armCompare(function () {
+          var liveOn = false;
+          var fresh, fv;
+          if (!wrap.parentNode || !trig.parentNode) return;
+          try { liveOn = tickBook().has(store.id, line) === true; } catch (err4) { return; }
+          if (!liveOn) return;
+          fresh = buildFreshBox();
+          fv = verdictForCompare(fresh);
+          if (!fv) { clearPanel(wrap); return; }
+          trig.textContent = fv.label;
+          trig.className = fv.cls ? 'cmp-trigger ' + fv.cls : 'cmp-trigger';
+          openComparePopover(wrap, store, line, fresh, trig);
+        });
+      });
+      foot.appendChild(trig);
     });
   }
 
@@ -1689,7 +1920,7 @@
 
   function mineHost() {
     return {
-      el: el, $: $, tick: tickBook, byId: storeById, listOn: LIST_ON,
+      el: el, $: $, tick: tickBook, byId: storeById, listOn: LIST_ON, logo: makeStoreLogo,
       cur: function () { return current; },
       setCur: function (v) { current = v; },
       setDealsView: function (v) { dealsView = v; },
@@ -1771,11 +2002,16 @@
       var item = el('li');
       var spec = tileOf(store);
       var row = el(spec.tag, spec.className, store.name);
+      row.setAttribute('data-store-id', store.id);
+      var logo = makeStoreLogo(store.id);
+      if (logo) {
+        if (typeof row.insertBefore === 'function') row.insertBefore(logo, row.firstChild || null);
+        else row.appendChild(logo);
+      }
       if (spec.tag === 'button') {
         row.type = 'button';
         row.addEventListener('click', function () { openStore(store); });
       } else { /* not a button: it must not open */
-        row.appendChild(document.createTextNode(' '));
         row.appendChild(el('small', '', spec.note));
       }
       item.appendChild(row);
@@ -1808,6 +2044,10 @@
     current = null;
     dealsView = null;
     resumeHold = false;
+    if (document.body && typeof document.body.removeAttribute === 'function') {
+      document.body.removeAttribute('data-store');
+    }
+    tintPhoneBar();
     if (LIST_ON) clearSum();
     clearMine();
     if (root.KinDealsMine) root.KinDealsMine.leave();
@@ -2104,7 +2344,7 @@
     isInternal: isInternal,
     KNOWN: KNOWN, LOOK_BACK: LOOK_BACK, previousSendDay: previousSendDay, fileUrl: fileUrl,
     tileOf: tileOf, storeToOpen: storeToOpen, closedLine: closedLine, groupByWhen: groupByWhen,
-    matchesHeaderWindow: matchesHeaderWindow, renderDeals: drawDeals,
+    matchesHeaderWindow: matchesHeaderWindow, renderDeals: drawDeals, storeLogo: makeStoreLogo,
     MISSING: MISSING, OFFLINE: OFFLINE, PUBLIC: PUBLIC
   };
   root.KinDealsPage = api;

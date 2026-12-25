@@ -83,6 +83,19 @@
     return offer.sentence || '';
   }
 
+  function daysMark() {
+    var mark = document.createElement('span');
+    mark.className = 'plate plate-days';
+    mark.setAttribute('aria-hidden', 'true');
+    return mark;
+  }
+
+  function words(text) {
+    var node = document.createElement('span');
+    node.textContent = text;
+    return node;
+  }
+
   function openDays(offers) {
     var list = document.getElementById('list');
     var store = document.getElementById('store');
@@ -91,11 +104,17 @@
     var mine = document.getElementById('mine');
     var i;
     var line;
+    var logo;
+    var page = root.KinDealsPage;
     if (!text || !offers || !offers.length) return;
+    if (mine && mine.parentNode) mine.parentNode.removeChild(mine);
+    mine = document.getElementById('mine-open');
     if (mine && mine.parentNode) mine.parentNode.removeChild(mine);
     if (list) list.hidden = true;
     if (store) {
-      store.textContent = frame(TILE_SL);
+      store.textContent = '';
+      store.appendChild(daysMark());
+      store.appendChild(words(frame(TILE_SL)));
       store.hidden = false;
     }
     if (back) back.hidden = false;
@@ -103,8 +122,10 @@
     text.textContent = '';
     for (i = 0; i < offers.length; i++) {
       line = document.createElement('p');
-      line.className = 'deal';
-      line.textContent = lineOf(offers[i]);
+      line.className = 'deal offer';
+      logo = page && page.storeLogo ? page.storeLogo(offers[i].store) : null;
+      if (logo) line.appendChild(logo);
+      line.appendChild(words(lineOf(offers[i])));
       text.appendChild(line);
     }
     window.scrollTo(0, 0);
@@ -140,6 +161,7 @@
     var offers;
     var item;
     var button;
+    var brand;
     if (!list) return;
     if (!api.ready) { begin(); return; }
     if (!cached) return;
@@ -148,11 +170,16 @@
     offers = offersFor(cached, today);
     if (!offers.length) return;
     item = document.createElement('li');
+    item.className = 'days-item';
     button = document.createElement('button');
     button.type = 'button';
     button.className = 'shop';
     button.setAttribute('data-discount-days', '1');
-    button.textContent = frame(TILE_SL);
+    brand = document.createElement('span');
+    brand.className = 'shop-brand';
+    brand.appendChild(daysMark());
+    brand.appendChild(words(frame(TILE_SL)));
+    button.appendChild(brand);
     button.addEventListener('click', function () { openDays(offers); });
     item.appendChild(button);
     list.appendChild(item);

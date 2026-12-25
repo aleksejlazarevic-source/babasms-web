@@ -226,6 +226,7 @@
     modal.setAttribute('aria-modal', 'true');
     modal.setAttribute('aria-label', 'Slika izdelka');
 
+    var sheet = make(documentRef, 'div', 'photo-sheet', null);
     name = make(documentRef, 'p', 'photo-name', spec.name || '');
     price = make(documentRef, 'p', 'photo-price', spec.price || '');
     status = make(documentRef, 'p', 'photo-status', 'Nalagam sliko …');
@@ -246,15 +247,19 @@
     closeBtn.type = 'button';
     closeBtn.setAttribute('type', 'button');
 
-    modal.appendChild(name);
-    modal.appendChild(price);
-    modal.appendChild(status);
-    modal.appendChild(img);
+    sheet.appendChild(name);
+    sheet.appendChild(price);
+    sheet.appendChild(status);
+    sheet.appendChild(img);
     if (spec.example === true) {
       caption = make(documentRef, 'p', 'photo-caption', 'Primer pakiranja iz letaka');
-      modal.appendChild(caption);
+      sheet.appendChild(caption);
     }
-    modal.appendChild(closeBtn);
+    sheet.appendChild(closeBtn);
+    modal.appendChild(sheet);
+    modal.addEventListener('click', function (ev) {
+      if (ev && ev.target === modal) close(documentRef);
+    });
     if (!mount(documentRef, modal)) return null;
 
     onKey = function (ev) {

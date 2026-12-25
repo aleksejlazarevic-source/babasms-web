@@ -264,6 +264,16 @@
     return formatName(c.line);
   }
 
+  /* "Ceneje v Sparu", not "v Spar". */
+  var IN_STORE = {
+    Lidl: 'Lidlu', 'Tu\u0161': 'Tu\u0161u', Hofer: 'Hoferju', Spar: 'Sparu',
+    'E.Leclerc': 'E.Leclercu', Mercator: 'Mercatorju'
+  };
+
+  function inStore(name) {
+    return Object.prototype.hasOwnProperty.call(IN_STORE, name) ? IN_STORE[name] : name;
+  }
+
   function storeLabel(c, storeById) {
     var store;
     if (c && typeof c.name === 'string' && c.name.length) return c.name;
@@ -462,7 +472,19 @@
       if (!node.getAttribute) continue;
       if (node.getAttribute('data-src-store') !== srcStoreId) continue;
       if (node.getAttribute('data-src-line') !== srcLine) continue;
-      if (node.parentNode && node.parentNode.removeChild) node.parentNode.removeChild(node);
+      var bubble = node.parentNode;
+      var wrap = bubble && bubble.classList && bubble.classList.contains('cmp-bubble') ? bubble.parentNode : null;
+      if (wrap) {
+        if (bubble.parentNode && bubble.parentNode.removeChild) bubble.parentNode.removeChild(bubble);
+        var trig = wrap.querySelector && wrap.querySelector('.cmp-trigger');
+        if (trig && trig.parentNode && trig.parentNode.removeChild) trig.parentNode.removeChild(trig);
+        var foot = wrap.querySelector && wrap.querySelector('.deal-foot');
+        if (foot && !foot.querySelector('.photo-btn') && !foot.querySelector('.cmp-trigger') && foot.parentNode) {
+          foot.parentNode.removeChild(foot);
+        }
+      } else if (node.parentNode && node.parentNode.removeChild) {
+        node.parentNode.removeChild(node);
+      }
     }
   }
 
@@ -510,7 +532,7 @@
           unitPriceText(unitDiff, unitLabel) + ')';
       }
     }
-    return 'Ceneje v ' + label + ': ' + body;
+    return 'Ceneje v ' + inStore(label) + ': ' + body;
   }
 
   function paintExact(doc, box, c, entry, host, storeId, line, storeById) {
@@ -651,8 +673,8 @@
       price = unitPriceText(shelf.unit_cents, shelf.unit_label);
       if (diff > 0) note = '(ceneje na enoto)';
     }
-    if (diff < 0) text = 'Dobra cena \u00b7 redno v ' + shelf.name + ': ' + price;
-    else text = 'Redna cena v ' + shelf.name + ': ' + price;
+    if (diff < 0) text = 'Dobra cena \u00b7 redno v ' + inStore(shelf.name) + ': ' + price;
+    else text = 'Redna cena v ' + inStore(shelf.name) + ': ' + price;
     if (note) return text + ' ' + note;
     return text;
   }

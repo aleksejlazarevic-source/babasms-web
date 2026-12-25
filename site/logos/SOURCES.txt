@@ -1,0 +1,15 @@
+Store logos, fetched 24 Dec 2026. The marks belong to the stores.
+
+hofer.png     https://upload.wikimedia.org/wikipedia/commons/8/87/Logo_von_Hofer_%28S%C3%BCd%29_seit_2017.png
+              Unchanged. Wikimedia Commons, because hofer.si answers 403 to a script.
+              Commons also has Logo_Hofer.svg: that is the old logo from before 2017.
+mercator.svg  https://www.mercator.si/mysite/images/svg/mercator-logo-m.svg
+              Unchanged.
+lidl.svg      https://www.lidl.si/cdn/assets/logos/1.0.1/lidl-logo-shop-cdn.svg
+              Unchanged.
+tus.png       https://www.tus.si/app/uploads/2018/07/tus-logo.png
+              Unchanged.
+spar.png      https://www.spar.si/etc.clientlibs/spar-corecomponents/clientlibs/clientlib-site/resources/favicon/apple-touch-icon-180x180.png
+              Only the empty white margin is cut off.
+leclerc.svg   https://www.e-leclerc.si/wp-content/themes/e-leclerc/svg/E.Leclerc.svg
+              Paths unchanged. The viewBox shows only the round emblem, as in the site's header.

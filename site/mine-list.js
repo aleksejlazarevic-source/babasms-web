@@ -26,26 +26,55 @@
     return store;
   }
 
+  /* The green list mark. Only the picture: the word is always beside it. */
+  function listMark() {
+    var mark = host.el('span', 'plate plate-list');
+    mark.setAttribute('aria-hidden', 'true');
+    return mark;
+  }
+
+  function fillSum(node, cents) {
+    node.textContent = 'Skupaj ';
+    node.appendChild(host.el('b', '', root.KinDealsPrice.euroCents(cents)));
+    return node;
+  }
+
   /* On the stores screen, one button. It opens every ticked line that is still on. */
   function paint() {
     var btn;
     var groups;
     var i;
-    var any;
+    var tot;
+    var count = 0;
+    var cents = 0;
+    var unsummed = 0;
+    var brand;
+    var words;
     if (!host) return;
     on = false;
     clearButton();
     if (!host.listOn || host.cur()) return;
     groups = host.tick().list();
-    any = false;
     for (i = 0; i < groups.length; i++) {
-      if (openStoreOf(groups[i])) any = true;
+      if (!openStoreOf(groups[i])) continue;
+      tot = host.tick().total(groups[i].storeId);
+      count += tot.count;
+      cents += tot.cents;
+      unsummed += tot.unsummed;
     }
-    if (!any) return;
-    btn = host.el('button', 'shop', 'Moj seznam');
+    if (!count) return;
+    btn = host.el('button', 'shop');
     btn.type = 'button';
     btn.id = 'mine-open';
-    btn.style.marginBottom = '12px';
+    brand = host.el('span', 'shop-brand');
+    brand.appendChild(listMark());
+    words = host.el('span', 'mine-words');
+    words.appendChild(host.el('span', '', 'Moj seznam'));
+    /* The total only when every line is in it. Half a total would be a wrong one. */
+    if (!unsummed) words.appendChild(host.el('span', 'mine-now', 'Skupaj ' + root.KinDealsPrice.euroCents(cents)));
+    brand.appendChild(words);
+    btn.appendChild(brand);
+    btn.appendChild(host.el('span', 'count', String(count)));
     btn.addEventListener('click', openMine);
     host.$('list').parentNode.insertBefore(btn, host.$('list'));
   }
@@ -59,7 +88,9 @@
     host.$('text').hidden = true;
     host.$('text').textContent = '';
     host.$('back').hidden = false;
-    host.$('store').textContent = 'Moj seznam';
+    host.$('store').textContent = '';
+    host.$('store').appendChild(listMark());
+    host.$('store').appendChild(host.el('span', '', 'Moj seznam'));
     host.$('store').hidden = false;
     paintLines();
     window.scrollTo(0, 0);
@@ -80,6 +111,7 @@
     var sum;
     var rest;
     if (row && isWrap(row.parentNode)) node = row.parentNode;
+    else if (row && row.parentNode && isWrap(row.parentNode.parentNode)) node = row.parentNode.parentNode;
     block = node ? node.parentNode : null;
     if (block) block.removeChild(node);
     if (block && !block.querySelector('.pick')) {
@@ -87,7 +119,8 @@
     } else if (block && store) {
       tot = host.tick().total(store.id);
       sum = block.querySelector('.mine-sum');
-      if (sum) sum.textContent = 'Skupaj ' + root.KinDealsPrice.euroCents(tot.cents);
+      if (sum && tot.unsummed < tot.count) fillSum(sum, tot.cents);
+      else if (sum) block.removeChild(sum);
       rest = block.querySelector('.mine-rest');
       if (tot.unsummed > 0) {
         if (rest) rest.textContent = tot.unsummed + ' brez seštevka';
@@ -106,6 +139,8 @@
     var group;
     var store;
     var block;
+    var name;
+    var logo;
     var tot;
     var kept;
     clearLines();
@@ -121,12 +156,17 @@
       /* A revoked store is not drawn, and its price is not in the sum. */
       if (!store) continue;
       block = host.el('section', 'mine-store');
-      block.appendChild(host.el('h3', 'mine-name', store.name));
+      block.setAttribute('data-store-id', store.id);
+      name = host.el('h2', 'mine-name');
+      logo = host.logo ? host.logo(store.id) : null;
+      if (logo) name.appendChild(logo);
+      name.appendChild(host.el('span', '', store.name));
+      block.appendChild(name);
       for (j = 0; j < group.lines.length; j++) {
         block.appendChild(pickRow(group.lines[j].line, store, true));
       }
       tot = host.tick().total(group.storeId);
-      block.appendChild(host.el('p', 'mine-sum', 'Skupaj ' + root.KinDealsPrice.euroCents(tot.cents)));
+      if (tot.unsummed < tot.count) block.appendChild(fillSum(host.el('p', 'mine-sum'), tot.cents));
       if (tot.unsummed > 0) {
         block.appendChild(host.el('p', 'mine-rest', tot.unsummed + ' brez seštevka'));
       }
@@ -144,7 +184,7 @@
 
   function glueMeasure(text) {
     if (typeof text !== 'string') return text;
-    return text.replace(/(\d)\s+(kg|g|ml|dl|cl|l|kos|kom)\b/gi, '$1\u00a0$2');
+    return text.replace(/(\d)\s+(kg|g|ml|dl|cl|l|kos|kom)\b/gi, '$1\u00a0$2').replace(/(\d) %/g, '$1\u00a0%');
   }
 
   function shownName(text) {
@@ -158,6 +198,7 @@
     var cents = parsed ? root.KinDealsPrice.summable(parsed) : null;
     var row = document.createElement('button');
     var cost;
+    var meta;
     var was;
     var whenText;
     var nowNum;
@@ -173,6 +214,7 @@
       if (store && store.card === true) row.appendChild(host.el('span', 'who', 's kartico'));
     } else {
       row.appendChild(host.el('span', 'what', shownName(parsed.name)));
+      meta = host.el('span', 'meta');
       cost = host.el('span', 'cost');
       nowNum = parsed.who === 'voucher' ? parsed.till : parsed.now;
       nowUnit = parsed.who === 'voucher' ? '' : parsed.nowUnit;
@@ -183,14 +225,15 @@
         was.appendChild(document.createTextNode(host.euroUnit(parsed.was, parsed.wasUnit)));
         cost.appendChild(was);
       }
-      if (parsed.who === 'plus') cost.appendChild(host.el('span', 'who', 'z Lidl Plus'));
+      if (parsed.who === 'plus') meta.appendChild(host.el('span', 'who', 'z Lidl Plus'));
       if (parsed.who === 'voucher') {
-        cost.appendChild(host.el('span', 'who', 'z bonom ' + root.KinDealsPrice.euro(parsed.now)));
+        meta.appendChild(host.el('span', 'who', 'z bonom ' + root.KinDealsPrice.euro(parsed.now)));
       }
-      if (store && store.card === true) cost.appendChild(host.el('span', 'who', 's kartico'));
+      if (store && store.card === true) meta.appendChild(host.el('span', 'who', 's kartico'));
       whenText = hideWhen ? '' : (parsed.when || '');
       if (parsed.cond) whenText = whenText ? whenText + ', ' + parsed.cond : parsed.cond;
-      if (whenText) cost.appendChild(host.el('span', 'when', whenText));
+      if (whenText) meta.appendChild(host.el('span', 'when', whenText));
+      if (parsed.who || whenText || (store && store.card === true)) row.appendChild(meta);
       row.appendChild(cost);
     }
     /* The leaflet end, read while the store still has it. A retick after the
@@ -199,7 +242,9 @@
     var wrap = host.el('div', 'deal-wrap');
     wrap.setAttribute('data-line', line);
     if (store && store.id) wrap.setAttribute('data-store', store.id);
-    wrap.appendChild(row);
+    var head = host.el('div', 'deal-head');
+    head.appendChild(row);
+    wrap.appendChild(head);
     row.addEventListener('click', function () {
       var until = keep ? keptUntil : host.batch();
       var pressed = host.tick().toggle(store.id, line, cents, until);
