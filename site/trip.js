@@ -26,7 +26,9 @@
 
   var KEY = 'kindeals.trip';
   var DEFAULT_L100 = 7.0;         /* a usual car in Slovenia (guess) */
-  var DEFAULT_EUR_L = 1.50;       /* regulated 95 and diesel (guess) */
+  var DEFAULT_EUR_L = 1.50;       /* only while t/fuel.json is missing or too old (guess) */
+  var FUEL_NAMES = {'95': 'Bencin 95', dizel: 'Dizel'};
+  var FUEL_KEEP_DAYS = 14;        /* an older t/fuel.json is not used (guess) */
   var L100_MIN = 1, L100_MAX = 25;      /* (guess) */
   var EUR_MIN = 0.5, EUR_MAX = 4;       /* (guess) */
   var ASK_AGAIN_MS = 3 * 86400000;      /* three days (Aleksej decided, 25 Dec 2026) */
@@ -388,9 +390,41 @@
     return isNum(n) && n >= min && n <= max;
   }
 
+  /* t/fuel.json, or null when it is broken or too old. A price outside the range is left out. */
+  function acceptFuel(doc, now) {
+    var prices = {};
+    var found = false;
+    var type, age;
+    if (!isObj(doc) || doc.v !== 1 || !isObj(doc.prices)) return null;
+    if (typeof doc.date !== 'string' || !DAY.test(doc.date)) return null;
+    age = (now - Date.parse(doc.date + 'T00:00:00Z')) / 86400000;
+    if (!(age < FUEL_KEEP_DAYS + 1)) return null;
+    for (type in FUEL_NAMES) {
+      if (has(FUEL_NAMES, type) && within(doc.prices[type], EUR_MIN, EUR_MAX)) {
+        prices[type] = doc.prices[type];
+        found = true;
+      }
+    }
+    return found ? {date: doc.date, prices: prices, old: age >= 2} : null;
+  }
+
+  /* What this phone saved plus today's prices: the euros a litre costs, and where they are from.
+     from: 'own' she typed it, 'live' goriva.si, 'guess' neither. */
+  function fuelNow(saved, live) {
+    var out = {l100: saved.l100, walk: saved.walk, fuelType: saved.fuelType, eurPerL: DEFAULT_EUR_L, from: 'guess'};
+    if (saved.customEurPerL !== null) {
+      out.eurPerL = saved.customEurPerL;
+      out.from = 'own';
+    } else if (live && has(live.prices, saved.fuelType)) {
+      out.eurPerL = live.prices[saved.fuelType];
+      out.from = 'live';
+    }
+    return out;
+  }
+
   function freshState() {
     return {
-      v: 1, loc: null, fuel: {l100: DEFAULT_L100, eurPerL: DEFAULT_EUR_L, walk: false},
+      v: 1, loc: null, fuel: {l100: DEFAULT_L100, fuelType: '95', customEurPerL: null, walk: false},
       fuelPromptState: 'unset', fuelPromptedAt: null, fuelSkipCount: 0
     };
   }
@@ -411,7 +445,10 @@
     }
     fuel = isObj(raw.fuel) ? raw.fuel : {};
     if (within(fuel.l100, L100_MIN, L100_MAX)) state.fuel.l100 = fuel.l100;
-    if (within(fuel.eurPerL, EUR_MIN, EUR_MAX)) state.fuel.eurPerL = fuel.eurPerL;
+    if (has(FUEL_NAMES, fuel.fuelType)) state.fuel.fuelType = fuel.fuelType;
+    if (within(fuel.customEurPerL, EUR_MIN, EUR_MAX)) state.fuel.customEurPerL = fuel.customEurPerL;
+    /* Before 27 Dec 2026 eurPerL was always saved. Only a number other than the old 1,50 was typed. */
+    else if (within(fuel.eurPerL, EUR_MIN, EUR_MAX) && fuel.eurPerL !== 1.5) state.fuel.customEurPerL = fuel.eurPerL;
     state.fuel.walk = fuel.walk === true;
     ask = raw.fuelPromptState;
     if (ask !== 'unset' && ask !== 'saved' && ask !== 'muted') ask = 'skipped';
@@ -515,7 +552,21 @@
       persist();
     }
 
-    /* input is {l100, eurPerL, walk} as typed. An empty price keeps the one in use. */
+    /* '95' or 'dizel' drives on today's price for it. Back from walking to the same fuel
+       keeps a price she typed. 'walk' is also the answer to the fuel question; a fuel is not. */
+    function pick(type) {
+      var fuel = state.fuel;
+      if (type === 'walk') return save({walk: true}).ok;
+      if (!has(FUEL_NAMES, type)) return false;
+      if (!fuel.walk || fuel.fuelType !== type) fuel.customEurPerL = null;
+      fuel.walk = false;
+      fuel.fuelType = type;
+      persist();
+      return true;
+    }
+
+    /* input is {l100, eurPerL, walk} as typed. No eurPerL keeps the price in use, and an
+       empty one goes back to today's price. */
     function save(input) {
       var l100, eur;
       if (input && input.walk === true) {
@@ -523,12 +574,15 @@
       } else {
         l100 = readNumber(input && input.l100, L100_MIN, L100_MAX);
         if (l100 === null) return {ok: false, field: 'l100', hint: L100_HINT};
-        eur = state.fuel.eurPerL;
-        if (input.eurPerL !== null && input.eurPerL !== undefined && /\S/.test(String(input.eurPerL))) {
-          eur = readNumber(input.eurPerL, EUR_MIN, EUR_MAX);
-          if (eur === null) return {ok: false, field: 'eurPerL', hint: EUR_HINT};
+        eur = state.fuel.customEurPerL;
+        if (input.eurPerL !== null && input.eurPerL !== undefined) {
+          eur = null;
+          if (/\S/.test(String(input.eurPerL))) {
+            eur = readNumber(input.eurPerL, EUR_MIN, EUR_MAX);
+            if (eur === null) return {ok: false, field: 'eurPerL', hint: EUR_HINT};
+          }
         }
-        state.fuel = {l100: l100, eurPerL: eur, walk: false};
+        state.fuel = {l100: l100, fuelType: state.fuel.fuelType, customEurPerL: eur, walk: false};
       }
       state.fuelPromptState = 'saved';
       asking = null;
@@ -550,6 +604,7 @@
       prompt: prompt,
       dismiss: dismiss,
       mute: mute,
+      pick: pick,
       save: save
     };
   }
@@ -1006,6 +1061,7 @@
   var dataState = 'idle';
   var dataTimer = 0;
   var dataReqSeq = 0;
+  var fuelLive = null;
   var gpsBusy = false;
   var gpsError = '';
   var cssFailed = false;
@@ -1016,7 +1072,6 @@
   var settingsSavedNote = false;
   var promptShown = false;
   var renderedPromptKey = '';
-  var autoRefreshDone = false;
   var escHandler = null;
   var vvHandler = null;
 
@@ -1033,7 +1088,10 @@
   var settingsToggleEl = null;
   var settingsSummaryEl = null;
   var settingsBodyEl = null;
-  var setWalkBtn = null;
+  var promptPicker = null;
+  var setPicker = null;
+  var setCarEl = null;
+  var setEurNoteEl = null;
   var setL100Input = null;
   var setEurInput = null;
   var setErrEl = null;
@@ -1101,8 +1159,68 @@
   }
 
   function fuelSummary(fuel) {
-    if (fuel && fuel.walk === true) return 'Peš (0 €)';
-    return commaNum(fuel.l100, 1) + ' l/100 km · ' + commaNum(fuel.eurPerL, 2) + ' €/l';
+    if (fuel.walk === true) return 'Peš (0 €)';
+    return commaNum(fuel.l100, 1) + ' l/100 km · ' + litreText(fuel.eurPerL);
+  }
+
+  function litreText(eur) {
+    return commaNum(eur, 2) + '\u00a0€/l';
+  }
+
+  function dayText(iso) {
+    var p = iso.split('-');
+    return (+p[2]) + '.\u00a0' + (+p[1]) + '.';
+  }
+
+  /* "Bencin 95 · 1,53 €/l (goriva.si)". An older price says its day. */
+  function fuelSource(fuel) {
+    var from = '(ocena)';
+    if (fuel.walk === true) return 'Peš · 0 €';
+    if (fuel.from === 'own') from = '(tvoja cena)';
+    else if (fuel.from === 'live') from = '(goriva.si' + (fuelLive.old ? ', ' + dayText(fuelLive.date) : '') + ')';
+    return FUEL_NAMES[fuel.fuelType] + ' · ' + litreText(fuel.eurPerL) + ' ' + from;
+  }
+
+  /* Bencin 95, Dizel, Peš: one tap, and the route is counted again at once. */
+  function buildPicker(onPick) {
+    var node = makeEl('div');
+    var row = makeEl('div', 'trip-fuel-types');
+    var note = makeEl('p', 'trip-fuel-note');
+    var types = ['95', 'dizel', 'walk'];
+    var buttons = [];
+    function add(type) {
+      var btn = makeEl('button', 'trip-fuel-type');
+      var price = makeEl('span', 'trip-fuel-price');
+      btn.type = 'button';
+      btn.setAttribute('data-fuel', type);
+      btn.appendChild(makeEl('span', '', type === 'walk' ? 'Peš' : FUEL_NAMES[type]));
+      btn.appendChild(price);
+      btn.addEventListener('click', function () {
+        storeObj.pick(type);
+        onPick();
+        render();
+      });
+      row.appendChild(btn);
+      buttons.push({type: type, btn: btn, price: price});
+    }
+    row.setAttribute('role', 'group');
+    row.setAttribute('aria-label', 'Gorivo');
+    types.forEach(add);
+    node.appendChild(row);
+    node.appendChild(note);
+    return {
+      el: node,
+      sync: function (fuel) {
+        buttons.forEach(function (b) {
+          var on = b.type === (fuel.walk ? 'walk' : fuel.fuelType);
+          b.btn.className = on ? 'trip-fuel-type is-active' : 'trip-fuel-type';
+          b.btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+          b.price.textContent = b.type === 'walk' ? '0\u00a0€' :
+            litreText(fuelNow({customEurPerL: null, fuelType: b.type}, fuelLive).eurPerL);
+        });
+        note.textContent = fuelSource(fuel);
+      }
+    };
   }
 
   function activeGroups() {
@@ -1201,8 +1319,8 @@
       lockScroll();
       attachSheetListeners();
       if (dataState === 'idle' || dataState === 'failed') loadData();
-      maybeAutoRefreshGps();
       render();
+      maybeAutoGps();
     } catch (err) {}
   }
 
@@ -1305,6 +1423,20 @@
     } catch (err) {}
   }
 
+  /* Today's fuel prices. The route never waits for them: a late file only counts it again. */
+  function loadFuel() {
+    var gen = mountGen;
+    try {
+      if (!uiHost || typeof uiHost.loadFuelPrices !== 'function') return;
+      uiHost.loadFuelPrices().then(function (raw) {
+        var accepted = acceptFuel(raw, Date.now());
+        if (!accepted) return;
+        fuelLive = accepted;
+        if (gen === mountGen) refresh();
+      }).then(null, function () {});
+    } catch (err) {}
+  }
+
   function requestGps(silent) {
     try {
       var gen = mountGen;
@@ -1355,19 +1487,18 @@
     }
   }
 
-  function maybeAutoRefreshGps() {
+  /* The phone already allows the location: no tap is needed. A missing place shows that it is
+     looked for, an old one is refreshed quietly. Without navigator.permissions the button stays. */
+  function maybeAutoGps() {
     try {
       var gen = mountGen;
       var perms = typeof navigator !== 'undefined' ? navigator.permissions : null;
-      if (autoRefreshDone || !storeObj || storeObj.gps() !== 'stale') return;
+      if (!storeObj || storeObj.gps() === 'fresh') return;
       if (!perms || typeof perms.query !== 'function') return;
-      autoRefreshDone = true;
       perms.query({name: 'geolocation'}).then(function (status) {
-        try {
-          if (gen !== mountGen || !isMineActive()) return;
-          if (status && status.state === 'granted') requestGps(true);
-        } catch (err) {}
-      }, function () {});
+        if (gen !== mountGen || !isMineActive() || gpsBusy) return;
+        if (status && status.state === 'granted') requestGps(storeObj.gps() !== 'none');
+      }).then(null, function () {});
     } catch (err) {}
   }
 
@@ -1380,6 +1511,7 @@
     var cDoc = uiHost && uiHost.closedDoc ? uiHost.closedDoc() : null;
     var cDocState = uiHost && uiHost.closedState ? uiHost.closedState() : 'failed';
     var storeIds = [];
+    var fuel = fuelNow(st.fuel, fuelLive);
     var i, inSi, route, sums, v;
     for (i = 0; i < groups.length; i++) storeIds.push(groups[i].storeId);
     inSi = !!(dataDoc && st.loc && inSlovenia(st.loc, dataDoc.si_poly));
@@ -1398,14 +1530,14 @@
       groups: groups,
       route: route,
       savings: sums,
-      fuel: st.fuel,
+      fuel: fuel,
       gps: inSi ? gps : 'none',
       closedDoc: cDoc,
       closedState: cDocState,
       today: today,
       storeById: uiHost.storeById || uiHost.byId
     });
-    return {st: st, gps: gps, groups: groups, inSi: inSi, route: route, sums: sums, verdict: v};
+    return {st: st, fuel: fuel, gps: gps, groups: groups, inSi: inSi, route: route, sums: sums, verdict: v};
   }
 
   function renderBar(v) {
@@ -1513,15 +1645,19 @@
   function renderPrompt(snap) {
     var ask = null;
     var key = '';
-    var card, fields, f1, f2, l100In, eurIn, errEl, row, saveBtn, skipBtn, walkBtn, yesBtn, noBtn, muteBtn;
+    var card, field, l100In, errEl, row, saveBtn, skipBtn, yesBtn, noBtn, muteBtn;
     if (!promptEl) return;
     if (sheetOpen && snap.route && snap.inSi && dataState === 'ready' && storeObj) {
       ask = storeObj.prompt();
     }
     if (ask) key = ask.kind + (ask.showMute ? ':1' : ':0');
-    if (key === renderedPromptKey) return;
+    if (key === renderedPromptKey) {
+      if (promptPicker) promptPicker.sync(snap.fuel);
+      return;
+    }
     renderedPromptKey = key;
     promptEl.textContent = '';
+    promptPicker = null;
     if (!ask) {
       promptShown = false;
       return;
@@ -1530,32 +1666,20 @@
       promptShown = true;
       card = makeEl('div', 'trip-card');
       card.id = 'trip-fuel-prompt';
-      card.appendChild(makeEl('p', 'trip-card-title', 'Koliko goriva porabi tvoj avto?'));
-      card.appendChild(makeEl('p', 'trip-card-text', 'Za natančnejši izračun (privzeto 7,0 l/100 km · 1,50 €/l).'));
-      fields = makeEl('div', 'trip-fields');
+      card.appendChild(makeEl('p', 'trip-card-title', 'S čim greš v trgovino?'));
+      promptPicker = buildPicker(function () { settingsDirty = false; });
+      card.appendChild(promptPicker.el);
 
-      f1 = makeEl('label', 'trip-field');
-      f1.appendChild(makeEl('span', 'trip-label', 'Poraba (l/100 km)'));
+      field = makeEl('label', 'trip-field trip-mt-12');
+      field.appendChild(makeEl('span', 'trip-label', 'Poraba avta (l/100 km)'));
       l100In = makeEl('input', 'trip-input');
       l100In.type = 'text';
       l100In.id = 'trip-l100';
       l100In.setAttribute('inputmode', 'decimal');
       l100In.setAttribute('autocomplete', 'off');
-      l100In.placeholder = 'npr. 6,5';
-      f1.appendChild(l100In);
-      fields.appendChild(f1);
-
-      f2 = makeEl('label', 'trip-field');
-      f2.appendChild(makeEl('span', 'trip-label', 'Cena goriva (€/l)'));
-      eurIn = makeEl('input', 'trip-input');
-      eurIn.type = 'text';
-      eurIn.id = 'trip-eur';
-      eurIn.setAttribute('inputmode', 'decimal');
-      eurIn.setAttribute('autocomplete', 'off');
-      eurIn.placeholder = '1,50';
-      f2.appendChild(eurIn);
-      fields.appendChild(f2);
-      card.appendChild(fields);
+      l100In.value = commaNum(snap.fuel.l100, 1);
+      field.appendChild(l100In);
+      card.appendChild(field);
 
       errEl = makeEl('p', 'trip-err');
       errEl.id = 'trip-fuel-err';
@@ -1566,7 +1690,7 @@
       saveBtn = makeEl('button', 'trip-btn-primary', 'Shrani');
       saveBtn.type = 'button';
       saveBtn.addEventListener('click', function () {
-        var res = storeObj.save({l100: l100In.value, eurPerL: eurIn.value, walk: false});
+        var res = storeObj.save({l100: l100In.value});
         if (!res.ok) {
           errEl.textContent = res.hint;
           errEl.hidden = false;
@@ -1587,15 +1711,7 @@
       row.appendChild(skipBtn);
       card.appendChild(row);
 
-      walkBtn = makeEl('button', 'trip-walk-btn', 'Peš / brez avta (0 €)');
-      walkBtn.type = 'button';
-      walkBtn.addEventListener('click', function () {
-        promptShown = false;
-        storeObj.save({walk: true});
-        settingsDirty = false;
-        render();
-      });
-      card.appendChild(walkBtn);
+      promptPicker.sync(snap.fuel);
       promptEl.appendChild(card);
       return;
     }
@@ -1696,10 +1812,10 @@
 
     s2 = makeEl('div', 'trip-stat');
     s2.appendChild(makeEl('span', 'trip-stat-k', 'Gorivo'));
-    s2.appendChild(makeEl('span', 'trip-stat-v', snap.st.fuel.walk ? '0,00\u00a0€' : '~' + euro(v.fuelCents)));
+    s2.appendChild(makeEl('span', 'trip-stat-v', snap.fuel.walk ? '0,00\u00a0€' : '~' + euro(v.fuelCents)));
     stats.appendChild(s2);
 
-    if (!snap.st.fuel.walk && v.savings.compareState === 'ready') {
+    if (!snap.fuel.walk && v.savings.compareState === 'ready') {
       s3 = makeEl('div', 'trip-stat');
       s3.appendChild(makeEl('span', 'trip-stat-k', 'Znani prihranek'));
       s3.appendChild(makeEl('span', 'trip-stat-v', v.savings.disjointTotalCents > 0 ? euro(v.savings.disjointTotalCents) : '—'));
@@ -1725,7 +1841,7 @@
     points = [];
     for (i = 0; i < v.stops.length; i++) points.push(v.stops[i].branch);
     links = mapsLinks(points, {
-      walk: snap.st.fuel.walk === true,
+      walk: snap.fuel.walk === true,
       ua: typeof navigator !== 'undefined' ? navigator.userAgent : '',
       touchPoints: typeof navigator !== 'undefined' ? (navigator.maxTouchPoints || 0) : 0
     });
@@ -1779,13 +1895,13 @@
         subText = '';
         if (v.stops.length > 1) {
           subText = 'dodaten ovinek: ' + formatDetourKm(stop.detourKm) + ' (' +
-            (snap.st.fuel.walk ? '0,00\u00a0€' : '~' + euro(stop.detourCents)) + ')';
+            (snap.fuel.walk ? '0,00\u00a0€' : '~' + euro(stop.detourCents)) + ')';
         }
         if (stop.savingCents > 0 && v.savings.compareState === 'ready') {
           subText = subText ? (subText + ' · prihranek ' + euro(stop.savingCents)) : ('Prihranek ' + euro(stop.savingCents));
         }
         if (subText) sub.appendChild(makeEl('span', '', subText));
-        if (stop.costsMore && !snap.st.fuel.walk) {
+        if (stop.costsMore && !snap.fuel.walk) {
           sub.appendChild(makeEl('p', 'trip-stop-warn', 'Ta ovinek stane več kot prihranek v tej trgovini'));
         }
         if (sub.childNodes.length) li.appendChild(sub);
@@ -1810,7 +1926,7 @@
     settingsToggleEl.addEventListener('click', function () {
       settingsOpen = !settingsOpen;
       settingsSavedNote = false;
-      syncSettings(storeObj ? storeObj.state() : freshState());
+      render();
     });
     card.appendChild(settingsToggleEl);
 
@@ -1818,20 +1934,15 @@
     settingsBodyEl.id = 'trip-settings-body';
     settingsBodyEl.hidden = true;
 
-    setWalkBtn = makeEl('button', 'trip-walk-btn', 'Peš / brez avta (0 €)');
-    setWalkBtn.type = 'button';
-    setWalkBtn.addEventListener('click', function () {
-      var cur = storeObj.state().fuel;
-      if (cur.walk) {
-        storeObj.save({l100: commaNum(cur.l100, 1), eurPerL: commaNum(cur.eurPerL, 2), walk: false});
-      } else {
-        storeObj.save({walk: true});
-      }
-      settingsDirty = false;
-      settingsSavedNote = true;
-      render();
+    setPicker = buildPicker(function () {
+      var own = storeObj.state().fuel.customEurPerL;
+      settingsSavedNote = false;
+      setErrEl.hidden = true;
+      /* A price typed for the other fuel goes. The litres she is typing stay. */
+      setEurInput.value = own === null ? '' : commaNum(own, 2);
     });
-    settingsBodyEl.appendChild(setWalkBtn);
+    settingsBodyEl.appendChild(setPicker.el);
+    setCarEl = makeEl('div');
 
     fields = makeEl('div', 'trip-fields');
     f1 = makeEl('label', 'trip-field');
@@ -1865,20 +1976,22 @@
     });
     f2.appendChild(setEurInput);
     fields.appendChild(f2);
-    settingsBodyEl.appendChild(fields);
+    setCarEl.appendChild(fields);
+    setEurNoteEl = makeEl('p', 'trip-fuel-note');
+    setCarEl.appendChild(setEurNoteEl);
 
     setErrEl = makeEl('p', 'trip-err');
     setErrEl.hidden = true;
-    settingsBodyEl.appendChild(setErrEl);
+    setCarEl.appendChild(setErrEl);
 
     setOkEl = makeEl('p', 'trip-ok', 'Shranjeno.');
     setOkEl.hidden = true;
-    settingsBodyEl.appendChild(setOkEl);
+    setCarEl.appendChild(setOkEl);
 
     saveBtn = makeEl('button', 'trip-btn-primary trip-mt-12', 'Shrani nastavitve');
     saveBtn.type = 'button';
     saveBtn.addEventListener('click', function () {
-      var res = storeObj.save({l100: setL100Input.value, eurPerL: setEurInput.value, walk: false});
+      var res = storeObj.save({l100: setL100Input.value, eurPerL: setEurInput.value});
       if (!res.ok) {
         setErrEl.textContent = res.hint;
         setErrEl.hidden = false;
@@ -1890,26 +2003,30 @@
       settingsSavedNote = true;
       render();
     });
-    settingsBodyEl.appendChild(saveBtn);
+    setCarEl.appendChild(saveBtn);
+    settingsBodyEl.appendChild(setCarEl);
 
     card.appendChild(settingsBodyEl);
     settingsEl.appendChild(card);
   }
 
-  function syncSettings(st) {
+  function syncSettings(fuel) {
     var d = domDoc();
     var active = d ? d.activeElement : null;
+    var auto = fuelNow({customEurPerL: null, fuelType: fuel.fuelType}, fuelLive);
     if (!settingsToggleEl) return;
-    settingsSummaryEl.textContent = fuelSummary(st.fuel);
+    settingsSummaryEl.textContent = fuelSummary(fuel);
     settingsToggleEl.setAttribute('aria-expanded', settingsOpen ? 'true' : 'false');
     settingsBodyEl.hidden = !settingsOpen;
-    setWalkBtn.className = st.fuel.walk ? 'trip-walk-btn is-active' : 'trip-walk-btn';
-    setWalkBtn.setAttribute('aria-pressed', st.fuel.walk ? 'true' : 'false');
-    setL100Input.disabled = st.fuel.walk === true;
-    setEurInput.disabled = st.fuel.walk === true;
+    setPicker.sync(fuel);
+    setCarEl.hidden = fuel.walk === true;
+    setEurInput.placeholder = commaNum(auto.eurPerL, 2);
+    setEurNoteEl.textContent = auto.from === 'live'
+      ? 'Ceno goriva pusti prazno za današnjo ceno (goriva.si).'
+      : 'Ceno goriva pusti prazno za oceno ' + litreText(auto.eurPerL) + '.';
     if (!settingsDirty && active !== setL100Input && active !== setEurInput) {
-      setL100Input.value = commaNum(st.fuel.l100, 1);
-      setEurInput.value = commaNum(st.fuel.eurPerL, 2);
+      setL100Input.value = commaNum(fuel.l100, 1);
+      setEurInput.value = fuel.from === 'own' ? commaNum(fuel.eurPerL, 2) : '';
     }
     setOkEl.hidden = !settingsSavedNote;
   }
@@ -1924,7 +2041,7 @@
       renderPrompt(snap);
       renderResults(snap);
       buildSettings();
-      syncSettings(snap.st);
+      syncSettings(snap.fuel);
     }
   }
 
@@ -2032,7 +2149,6 @@
       settingsSavedNote = false;
       gpsBusy = false;
       gpsError = '';
-      autoRefreshDone = false;
       if (dataState === 'loading') dataState = 'idle';
       clearDataTimer();
       detachSheetListeners();
@@ -2047,7 +2163,8 @@
       hostEl = barEl = barMetaEl = barChevEl = sheetEl = bodyEl = null;
       statusEl = promptEl = resultsEl = settingsEl = null;
       settingsToggleEl = settingsSummaryEl = settingsBodyEl = null;
-      setWalkBtn = setL100Input = setEurInput = setErrEl = setOkEl = null;
+      promptPicker = setPicker = setCarEl = setEurNoteEl = null;
+      setL100Input = setEurInput = setErrEl = setOkEl = null;
     } catch (err) {}
   }
 
@@ -2070,6 +2187,7 @@
         bodyPadApplied = true;
       }
       if (dataState === 'idle' || dataState === 'failed') loadData();
+      loadFuel();
       if (uiHost.armCompare && uiHost.compareState && uiHost.compareState() === 'pending') {
         uiHost.armCompare(function () { refresh(); });
       }
@@ -2113,7 +2231,8 @@
     haversineKm: haversineKm, roadKm: roadKm, inSlovenia: inSlovenia,
     acceptData: acceptData, planRoute: planRoute,
     iosVersion: iosVersion, appleMultiStop: appleMultiStop, mapsLinks: mapsLinks,
-    fuelCents: fuelCents, readNumber: readNumber, gpsState: gpsState, open: open, forget: forget,
+    acceptFuel: acceptFuel, fuelNow: fuelNow, fuelCents: fuelCents,
+    readNumber: readNumber, gpsState: gpsState, open: open, forget: forget,
     closedToday: closedToday, dateCheck: dateCheck, savings: savings, verdict: verdict, barLabel: barLabel,
     mount: mount, refresh: refresh, unmount: unmount,
     isMounted: function () { return mounted; },

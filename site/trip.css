@@ -383,27 +383,44 @@ body.has-trip {
   width: auto;
   min-height: 48px;
 }
-.trip-walk-btn {
+.trip-fuel-types {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  min-height: 46px;
-  margin-top: 10px;
-  padding: 8px 14px;
+  flex-wrap: wrap;
+  margin: 8px -4px 0;
+}
+.trip-fuel-type {
+  flex: 1 1 84px;
+  min-width: 0;
+  min-height: 56px;
+  margin: 0 4px 8px;
+  padding: 7px 6px;
   border: 1.5px solid #CBD5E1;
   border-radius: 12px;
   background: #FFFFFF;
   color: #111827;
   font-family: inherit;
   font-size: 17px;
+  line-height: 1.25;
   font-weight: 600;
+  text-align: center;
   cursor: pointer;
 }
-.trip-walk-btn.is-active {
+.trip-fuel-type.is-active {
   border-color: #18181B;
   background: #18181B;
   color: #FFFFFF;
+}
+.trip-fuel-price {
+  display: block;
+  font-size: 15px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.trip-fuel-note {
+  margin: 2px 0 0;
+  font-size: 16px;
+  line-height: 1.4;
+  color: #465063;
 }
 
 /* Whole-trip verdict card. */

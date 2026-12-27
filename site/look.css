@@ -941,7 +941,6 @@ button.shop:active { transform: scale(0.985); background: #FAFBFC; box-shadow: n
 .cmp-exact + .cmp-exact, .cmp-shelf + .cmp-hist { margin-top: 4px; }
 .cmp-exact + .cmp-exact, .cmp-hist { font-weight: 400; color: #A1A8B8; }
 .cmp-swap,
-.cmp-more,
 .cmp-add {
   min-height: 48px;
   padding: 6px 14px;
@@ -956,20 +955,9 @@ button.shop:active { transform: scale(0.985); background: #FAFBFC; box-shadow: n
 }
 .cmp-box > .cmp-swap { display: block; width: 100%; margin-top: 12px; }
 .cmp-swap { background: #FFFFFF; border-color: transparent; color: #111827; }
-.cmp-swap:active, .cmp-more:active, .cmp-add:active { transform: scale(0.98); }
-.cmp-more { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; text-align: left; }
-* + .cmp-more { margin-top: 12px; }
-.cmp-more::after {
-  content: "";
-  flex: none;
-  width: 9px;
-  height: 9px;
-  margin: -4px 3px 0 0;
-  border-right: 2px solid currentColor;
-  border-bottom: 2px solid currentColor;
-  transform: rotate(45deg);
-}
-.cmp-more[aria-expanded="true"]::after { margin-top: 4px; transform: rotate(225deg); }
+.cmp-swap:active, .cmp-add:active { transform: scale(0.98); }
+.cmp-also { margin: 0; font-size: 17px; color: #A1A8B8; }
+* + .cmp-also { margin-top: 14px; }
 .cmp-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -977,6 +965,7 @@ button.shop:active { transform: scale(0.985); background: #FAFBFC; box-shadow: n
   padding: 14px 0;
   border-bottom: 1px solid #343A48;
 }
+.cmp-row:first-child { padding-top: 8px; }
 .cmp-row:last-child { padding-bottom: 0; border-bottom: 0; }
 .cmp-store { font-weight: 700; }
 .cmp-cost { grid-column: 2; grid-row: 1; justify-self: end; font-size: 20px; font-weight: 700; white-space: nowrap; }

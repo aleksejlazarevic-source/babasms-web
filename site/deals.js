@@ -1726,27 +1726,13 @@
     });
   }
 
+  /* compare.js knows the prices, so it writes the words on the panel. */
   function verdictForCompare(box) {
     if (!box) return null;
-    var exact = box.querySelector('.cmp-exact');
-    var exactText = exact ? (exact.textContent || '') : '';
-    /* Up to the colon: "E.Leclercu" has a dot of its own. */
-    var m = exactText.match(/Ceneje v\s+([^:]+):/i);
-    if (m && m[1]) return { label: 'Ceneje v ' + m[1].trim(), cls: 'is-elsewhere' };
-    /* A lower everyday price in another store is cheaper there too. */
-    var shelf = box.querySelector('.cmp-shelf');
-    var shelfText = shelf ? (shelf.textContent || '') : '';
-    m = shelfText.match(/^Redna cena v\s+([^:]+):.*(?:\(\u2212|\(ceneje na enoto\))/);
-    if (m && m[1]) return { label: 'Ceneje v ' + m[1].trim(), cls: 'is-elsewhere' };
-    if (/ceneje v |ceneje:/i.test(exactText)) return { label: 'Ceneje drugje', cls: 'is-elsewhere' };
-    if (/^Dobra cena\b/.test(shelfText)) return { label: 'Najceneje tukaj', cls: 'is-best' };
-    var hist = box.querySelector('.cmp-hist');
-    if (hist && /^Najni\u017eja cena\b/.test(hist.textContent || '')) {
-      return { label: 'Najni\u017eja cena', cls: 'is-best' };
-    }
-    var more = box.querySelector('.cmp-more');
-    if (more && more.textContent) return { label: more.textContent, cls: '' };
-    return { label: 'Primerjava cen', cls: '' };
+    return {
+      label: box.getAttribute('data-verdict') || 'Primerjava cen',
+      cls: box.getAttribute('data-verdict-cls') || ''
+    };
   }
 
   function openComparePopover(wrap, store, line, box, triggerBtn) {
@@ -1764,9 +1750,7 @@
     wrap.appendChild(bubble);
     if (triggerBtn) triggerBtn.setAttribute('aria-expanded', 'true');
 
-    /* Podobno drugje makes it taller, so it is fitted again. */
     fitBubble(bubble, wrap);
-    bubble.addEventListener('click', function () { setTimeout(function () { fitBubble(bubble, wrap); }, 0); }, true);
   }
 
   function fitBubble(bubble, wrap) {
@@ -2016,6 +2000,12 @@
       armCompare: armCompare,
       compareState: function () { return compareState; },
       readSpan: readSpan, isoOf: isoOf,
+      loadFuelPrices: function () {
+        return fetch(fresh(PUBLIC + 'fuel.json'), {cache: 'no-store'}).then(function (res) {
+          if (!res || !res.ok || typeof res.json !== 'function') return null;
+          return res.json();
+        });
+      },
       loadTripData: function () {
         return fetch(fresh('trip-data.json'), {cache: 'no-store'}).then(function (res) {
           if (!res || !res.ok || typeof res.json !== 'function') return null;
