@@ -20,7 +20,8 @@ function probeOkFetcher(storesJsonImpl) {
 
 /* The probe answers 200 for every brief, so each live store is openable.
    One live store opens that store (page/deals.js: one store on the screen).
-   Two or more live stores draw the list. Both paths still have to show every
+   Two or more live stores draw the list, and so does none: an auto store needs its
+   state.json, and the probe has none. Both paths still have to show every
    KNOWN store once the list is the screen. */
 function liveOf(known) {
   return (known || []).filter((s) => s && s.live === true);
@@ -60,7 +61,7 @@ async function assertFallback(fetcher) {
   const screen = await runDealsStart({ fetch: fetcher });
   const { api: page } = screen;
   const live = liveOf(page.KNOWN);
-  assert.ok(live.length >= 1);
+  assert.ok(live.length >= 1 || page.KNOWN.some((s) => s.auto === true));
   if (live.length === 1) assertOneStoreThenList(screen, page);
   else assertListScreen(screen, page);
 }
