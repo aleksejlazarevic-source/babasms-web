@@ -30,7 +30,7 @@
   /* Shown when stores.json cannot be read. Same ids, live, days and auto as t2/stores.json.
      auto stays false until a store is switched on. A hidden auto store says kmalu. */
   var KNOWN = [
-    {id: 'lidl', name: 'Lidl', days: ['mon', 'thu'], live: true, order: 1, auto: false},
+    {id: 'lidl', name: 'Lidl', days: ['mon', 'thu'], live: false, order: 1, auto: true},
     {id: 'tus', name: 'Tuš', days: ['wed', 'fri'], live: false, soon: true, order: 2, auto: true},
     {id: 'hofer', name: 'Hofer', days: ['mon', 'thu'], live: false, soon: true, order: 3, auto: true},
     {id: 'spar', name: 'Spar', days: ['wed'], live: false, soon: true, order: 4, auto: true},

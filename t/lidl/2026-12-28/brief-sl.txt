@@ -1,77 +1,51 @@
 BABASMS1
-{IME}, to so Lidlovi popusti za kuhanje od 28.12. do 30.12.:
+{IME}, to so Lidlovi popusti za kuhanje od 28.12. do 6.1.:
+
+1) VELJA 28.12.–6.1.2027
 
 MESO
-Domača prekajena svinjska rebra 7,99 (9,99)
-Sveže piščančje kocke 3,49 (4,99)+
-Svinjski zrezki 3,49 (4,99)+
+Sveže piščančje prsi 4,99 (5,49)
 Sveža štefani pečenka 3,99 (4,99)
-Trojni narezek premium 2,99 (3,99)+
-Prekajena domača zaseka 2,49 (3,15)
-Pasulj s klobaso 2,89 (3,45)
-Piščančje prsi brez kože 4,99 (5,49)
-Narezek 1,39 (1,79)+
+Sveži svinjski zrezki 3,49 (4,99)+
+Domači zašinek 12,79 (15,99)
+Trojni narezek 2,99 (3,99)+
+Domača prekajena svinjska rebra 7,99 (9,99)
+Prekajena zaseka 2,49 (3,15)
+Sveže piščančje kocke 3,49 (4,99)+
 
 RIBE
-Svež brancin s Kornatov 11,49 (13,99)
-Sveži file jadranske orade 8,99 (11,49)
-Bele kozice 3,79 (4,99)+
+Svež jadranski brancin 11,49 (13,99) do 31.12.
+Bele kozice 3,79 (4,99) do 31.12.+
 
 MLEČNI IZDELKI
-Sir gavda 5,29 (6,85)
-Sir ementalec 2,29 (2,99)
 Irsko maslo 1,39 (1,89)+
+Sir Gavda 5,29 (6,85)
+Ementalec 2,29 (2,99)
 
 SADJE IN ZELENJAVA
 Pomaranče 1,99 (2,99)
-Zelena jabolka 1,79 (2,49)+
+Zelena jabolka 1,79 (2,49) do 31.12.+
+Limone 0,89 (1,29) do 31.12.+
 Kislo zelje za sarme 1,15 (1,69)
-Kislo zelje za sarne 1,15 (1,69)
-Datljevi paradižniki 1,49 (1,99)
-Češnjev paradižnik Datterino 500 g 1,49 (1,99)
-Limone 0,89 (1,29)+
-Mešanica sveže solate 0,79 (1,19)+
-Radler Mango 0,79 (1,16)+
+Mešana solata 0,79 (1,19)+
+Datljevi paradižniki 1,49 (1,99) do 31.12.
 
 KRUH IN PECIVO
+Zlati craft kruh 1,29 (1,95)+
 Kruh brez kvasa s semeni 1,29 (1,99)
-Zlati Craft kruh 1,29 (1,95)+
-Večzrnati kruh 1,49 (1,99)
-Bela štruca 1,29 (1,65)
-Bio štručka s semeni 0,39 (0,59)+
 Štručka s česnovim maslom 0,69 (0,89)
+Bio štručka s semeni 0,39 (0,59)+
+Večzrnati kruh 1,49 (1,99)
 Bageta 0,39 (0,52)
-
-SLADKO
-Party Mix mini bonboni 2,49 (3,19)
-Čokolada 0,83 (1,19)+
-Čokolada za peko 3,49 (3,79)
-Čips pečen v kotlu 0,79 (0,99)+
+Bela štruca 1,29 (1,65)
 
 ZA SHRAMBO
-Mešanica za pripravo omake 1,69 (1,99)
-Olive brez koščic 0,89 (1,19)
-
-ZAMRZNJENO
-Pizza obročki 1,03 (1,29)+
+Gorčica 1,09 (1,39)
 
 PIJAČE
-Nektar črni ribez 0,89 (1,29)
-Cocktail Blue lagoon 0,99 (1,19)
-Cocktail Cosmopolitan 0,99 (1,19)
-Cocktail Cuba libre 0,99 (1,19)
-Cocktail Mojito classic 0,99 (1,19)
-Cocktail Pina colada 0,99 (1,19)
+Tangerine 0,59 (0,89)
+Nektar črnega ribeza 0,89 (1,29)
 Multivitaminski napitek 0,79 (0,99)
-Ledeni čaj brez sladkorja 2000 ml 0,74 (0,79)
-
-DRUGO ZA KUHANJE
-Domači zašinek 12,79 (15,99)
-Gorčica 1,09 (1,39)
-Mešanica slanega peciva 1,03 (1,29)+
-Bio koruzne palčke 0,55 (0,69)+
-Lizike 1,35 (1,49)
-Pokovka slana 0,47 (0,59)+
-Slani krekerji 0,39 (0,49)+
+Radler Mango 0,79 (1,16)+
 
 + pomeni Lidl Plus.
