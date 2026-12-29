@@ -1951,13 +1951,30 @@
     refreshComparisons();
   }
 
-  function reprobeStates() {
+  /* True when the line prints its own last day and that day is over. */
+  function lineEnded(line, todayIso) {
+    var parsed, span;
+    try {
+      parsed = root.KinDealsPrice.parse(line);
+      span = parsed && parsed.when ? readSpan('x ' + parsed.when, parseIso(todayIso), null, null) : null;
+      return !!(span && span.to && parseIso(todayIso) > span.to);
+    } catch (err) {
+      return false;
+    }
+  }
+
+  /* Before the day opens: what has ended leaves her list, the leaflet or the one line. */
+  function dropEnded(todayIso) {
+    tickBook().expire(todayIso, function (line) { return lineEnded(line, todayIso); });
+  }
+
+  function reprobeStates(keep) {
     var gen = ++probeGen;
     var jobs = [];
     var i;
     if (!stores || !stores.length) return Promise.resolve();
     for (i = 0; i < stores.length; i++) {
-      try { jobs.push(probeStore(stores[i], gen)); } catch (err) {}
+      try { jobs.push(probeStore(stores[i], gen, keep)); } catch (err) {}
     }
     return Promise.all(jobs).then(function () {
       var mineOn;
@@ -2204,7 +2221,7 @@
     if (LIST_ON && drawnDay) {
       today = askedDay();
       if (today > drawnDay) {
-        tickBook().expire(today);
+        dropEnded(today);
         rolled = true;
       }
     }
@@ -2222,7 +2239,7 @@
     if (document.visibilityState === 'visible' && current && Date.now() - lastLoad > STALE_MS) load(false);
     /* The first wake is the open itself. A later one re-reads state.json so a
        store that was revoked while the icon sat in the background drops out. */
-    if (!first && document.visibilityState === 'visible' && wakeReady) reprobeStates();
+    if (!first && document.visibilityState === 'visible' && wakeReady) reprobeStates(true);
   }
 
   function releaseSentinel(held) {
@@ -2313,13 +2330,14 @@
 
   function start() {
     if (LIST_ON) {
-      tickBook().expire(askedDay());
+      dropEnded(askedDay());
       ensureMine(null);
     }
     $('back').addEventListener('click', backToList);
     document.addEventListener('visibilitychange', wake);
     document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('pageshow', wake);
+    window.addEventListener('online', wake);
     loadClosedDays();
     listenForPlace();
     /* page/deals.html in this repo sits one folder below t2/. On babasms-web the
@@ -2367,7 +2385,7 @@
     });
   }
 
-  function probeStore(store, gen) {
+  function probeStore(store, gen, keep) {
     /* A number gen marks one reprobeStates pass. A slower state.json from an
        earlier wake must not apply after a later one. The first open passes no gen. */
     function current() {
@@ -2379,8 +2397,12 @@
        A private preview of that store still asks. */
     if (store.auto === true) {
       var today = isoOf(ljubljanaToday(new Date()));
+      /* No signal while the page is open is not "this shop is off". A shop the network
+         confirmed today stays as it was. sw.js answers 503 when it could not ask. */
+      var confirmed = keep === true && store.stateShow === true && store.stateEnd >= today;
       return fetch(fresh(stateUrl(store)), {cache: 'no-store'}).then(function (res) {
         if (!current()) return false;
+        if (confirmed && res && res.status === 503) return false;
         if (!res || !res.ok || typeof res.json !== 'function') {
           applyState(store, null, today, true);
           if (previewTarget([store])) return probeBrief(store);
@@ -2407,7 +2429,7 @@
           return false;
         });
       }, function () {
-        if (!current()) return false;
+        if (!current() || confirmed) return false;
         applyState(store, null, today, false);
         if (previewTarget([store])) return probeBrief(store);
         store.readable = false;
@@ -2427,7 +2449,7 @@
     showText: showText, loadBatch: loadBatch, validSendDay: validSendDay, ljubljanaToday: ljubljanaToday,
     readSpan: readSpan, pastBriefCap: pastBriefCap,
     isoOf: isoOf, liveStores: liveStores, canOpen: canOpen, viewOf: viewOf, kindOf: kindOf,
-    applyState: applyState, dealsOpen: dealsOpen, probeStore: probeStore,
+    applyState: applyState, dealsOpen: dealsOpen, probeStore: probeStore, lineEnded: lineEnded,
     isInternal: isInternal,
     KNOWN: KNOWN, LOOK_BACK: LOOK_BACK, previousSendDay: previousSendDay, fileUrl: fileUrl,
     tileOf: tileOf, storeToOpen: storeToOpen, closedLine: closedLine, groupByWhen: groupByWhen,

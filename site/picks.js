@@ -186,15 +186,19 @@
       return dropped;
     }
 
-    function expire(todayIso) {
+    /* A line can end before its leaflet does ("do 31.12."). ended(line) says so. */
+    function expire(todayIso, ended) {
       var ids = Object.keys(state.stores);
       var dropped = 0;
-      var i;
+      var i, had, left;
       for (i = 0; i < ids.length; i++) {
-        if (state.stores[ids[i]].until !== null && todayIso > state.stores[ids[i]].until) {
-          dropped += state.stores[ids[i]].lines.length;
-          delete state.stores[ids[i]];
-        }
+        had = state.stores[ids[i]].lines;
+        left = (state.stores[ids[i]].until !== null && todayIso > state.stores[ids[i]].until) ? [] : had;
+        if (ended) left = left.filter(function (item) { return !ended(item.line); });
+        if (left.length === had.length) continue;
+        dropped += had.length - left.length;
+        if (left.length) state.stores[ids[i]].lines = left;
+        else delete state.stores[ids[i]];
       }
       if (dropped > 0) persist();
       return dropped;
