@@ -169,7 +169,35 @@
       }
     ]
   },
-  "stores": [],
+  "stores": [
+    {
+      "store": "tus",
+      "date": "2026-12-31",
+      "open_until": "18:00",
+      "source_url": "https://www.tus.si/",
+      "source_quote": "31. 12. 2026 smo odprti do 18. ure, 1. in 2. 1. 2027 so naše poslovalnice ZAPRTE.",
+      "snippet": "research/closed-days/tus-letak-a52-2026-12-29.txt",
+      "read_on": "2026-12-29"
+    },
+    {
+      "store": "hofer",
+      "date": "2026-12-31",
+      "open_until": "17:00",
+      "source_url": "https://www.hofer.si/",
+      "source_quote": "31. 12. 2026 OD 8.00-17.00",
+      "snippet": "research/closed-days/hofer-letak-kw53-2026-12-29.txt",
+      "read_on": "2026-12-29"
+    },
+    {
+      "store": "leclerc",
+      "date": "2026-12-31",
+      "open_until": "18:00",
+      "source_url": "https://www.e-leclerc.si/",
+      "source_quote": "ČETRTEK, 31. 12. 2026, ODPRTO OD 8. DO 18. URE",
+      "snippet": "research/closed-days/leclerc-letak-2026-12-29.txt",
+      "read_on": "2026-12-29"
+    }
+  ],
   "not_found": [
     {
       "store": "lidl",
@@ -190,20 +218,8 @@
       "read_on": "2026-11-13"
     },
     {
-      "store": "tus",
-      "date": "2026-12-31",
-      "looked_at": "https://www.tus.si/novice/",
-      "read_on": "2026-11-13"
-    },
-    {
       "store": "hofer",
       "date": "2026-12-24",
-      "looked_at": "https://www.hofer.si/iskalnik-trgovin",
-      "read_on": "2026-11-13"
-    },
-    {
-      "store": "hofer",
-      "date": "2026-12-31",
       "looked_at": "https://www.hofer.si/iskalnik-trgovin",
       "read_on": "2026-11-13"
     },
@@ -222,12 +238,6 @@
     {
       "store": "leclerc",
       "date": "2026-12-24",
-      "looked_at": "https://www.e-leclerc.si/category/novice/vse-novice",
-      "read_on": "2026-11-13"
-    },
-    {
-      "store": "leclerc",
-      "date": "2026-12-31",
       "looked_at": "https://www.e-leclerc.si/category/novice/vse-novice",
       "read_on": "2026-11-13"
     },
