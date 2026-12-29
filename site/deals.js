@@ -1,6 +1,5 @@
-/* The icon: Lidl's approved lines, one store on the screen, no name (Aleksej, 9 Nov 2026).
+/* The icon: the approved lines, no name (Aleksej, 9 Nov 2026).
    The look is the shelf price tag (Aleksej approved Fable's page, 10 Nov 2026).
-   Lidl stays live. Spar is off after a live-check mismatch (19 Nov 2026). Tuš is off after a live-check mismatch (15 Nov 2026). Hofer and E.Leclerc say kmalu (t807u).
    A private preview parameter opens one kmalu store the way it would look live. The page reads it and never writes it into a link.
    The date reader is babasms/dates.py read_span. readSpan here is the same function.
    The page hides a line that has ended. A line that starts later, inside the leaflet window, is drawn under a start-day heading. The pipeline has its own cut.
@@ -9,7 +8,6 @@
   'use strict';
 
   var PRICE = /\d,\d{2}/;
-  /* Approved public files (T2.3). Her gist is not on this machine. */
   var PUBLIC = 'https://aleksejlazarevic-source.github.io/babasms-web/t/';
   /* The words on the screen that are not deal lines. Aleksej approved these with the look, 10 Nov 2026. */
   var MISSING = 'Novih popustov še\u00a0ni.'; /* the last two words stay on one line */
@@ -28,7 +26,7 @@
   /* Used only when the file probe cannot run (no network). A published store is one whose file answered. */
   var READABLE = {lidl: true};
   /* Shown when stores.json cannot be read. Same ids, live, days and auto as t2/stores.json.
-     auto stays false until a store is switched on. A hidden auto store says kmalu. */
+     A hidden auto store says kmalu. */
   var KNOWN = [
     {id: 'lidl', name: 'Lidl', days: ['mon', 'thu'], live: false, order: 1, auto: true},
     {id: 'tus', name: 'Tuš', days: ['wed', 'fri'], live: false, soon: true, order: 2, auto: true},
@@ -659,8 +657,11 @@
   var fileDays = {};
   var wakeReady = false;
   var probeGen = 0;
+  var early = root.KinDealsEarly || {}; /* asked by deals.html while this file was on its way */
+  var answers = {};
   var compareTask = null;
   var compareState = 'pending';
+  var compareDoc = null; /* the compare.json last told to Navigacija */
   var COMPARE_TIMEOUT_MS = 8000; /* guess: stall guard for compare.js / compare.json */
 
   function notifyTrip() {
@@ -1388,7 +1389,8 @@
     /* The tick rows live in mine-list.js, fetched after this file, so they are
        not on the wire while the stylesheet is still arriving. */
     if (LIST_ON && !(root.KinDealsMine && root.KinDealsMine.row)) {
-      ensureMine(function () { draw(view); });
+      var store = current;
+      ensureMine(function () { if (current === store) draw(view); });
       return;
     }
     var line = closedLineText(view);
@@ -1418,6 +1420,14 @@
     if (LIST_ON) settleResume(view);
   }
 
+  /* Every ask is kept: the newest one is what the next tap draws first. */
+  function ask(store) {
+    var day = askedDay();
+    var got = loadBatch(day, fetch.bind(root), store).then(null, function () { return {kind: 'offline'}; });
+    answers[store.id] = {day: day, at: Date.now(), got: got};
+    return got;
+  }
+
   function load(asked) {
     var store = current;
     if (!store) return;
@@ -1427,14 +1437,26 @@
       $('text').appendChild(el('p', 'loading', 'Nalagam popuste …'));
     }
     lastLoad = Date.now();
-    loadBatch(day, fetch.bind(root), store).then(function (got) {
+    /* The lines asked for the list fill the wait. The network is still asked, and its answer wins. */
+    var last = !shown && answers[store.id];
+    var filled = false;
+    if (last && last.day === day && lastLoad - last.at <= STALE_MS) {
+      last.got.then(function (got) {
+        if (!last || shown || current !== store || got.kind !== 'deals') return;
+        filled = true;
+        land(got);
+      });
+    }
+    function land(got) {
       if (current !== store) return; /* she went back while it loaded */
-      if (got && typeof got.fileDay === 'string') fileDays[store.id] = got.fileDay;
+      if (filled && got.kind === 'offline') return; /* no signal takes no lines away */
+      if (typeof got.fileDay === 'string') fileDays[store.id] = got.fileDay;
       draw(viewOf(got, day));
-    }).catch(function () {
-      if (current !== store) return;
-      draw(viewOf({kind: 'offline'}, day));
-    });
+    }
+    ask(store).then(function (got) {
+      last = null;
+      land(got);
+    }).catch(function () { land({kind: 'offline'}); });
   }
 
   /* The stores' own logo files, not drawings. Where each came from is in logos/SOURCES.txt. */
@@ -1502,15 +1524,15 @@
     armCompare(null);
   }
 
-  /* Same two tiles as before. Open is button.shop. Closed is div.shop.shut plus a small.
-     A live store with no file says there are no deals this week. Mercator says kmalu.
+  /* Open is button.shop. Closed is div.shop.shut plus a small.
+     A live store with no file says there are no deals this week.
      A preview of one kmalu store uses the live tile, and only on that page. */
   function tileOf(store) {
     var preview = !!previewTarget([store]);
     if (dealsOpen(store) || (preview && canOpen(store))) {
       return {tag: 'button', className: 'shop', note: ''};
     }
-    /* A hidden auto store says kmalu, as Tuš and Spar do today. Never "še ni na voljo". */
+    /* A hidden auto store says kmalu. Never "še ni na voljo". */
     if (store && store.auto === true && !preview) {
       return {tag: 'div', className: 'shop shut', note: 'kmalu'};
     }
@@ -1792,8 +1814,11 @@
     }
   }
 
-  function settleCompare(next) {
+  /* Every ticked row asks. One answer redraws Navigacija once, not once a row. */
+  function settleCompare(next, doc) {
+    if (compareState === next && compareDoc == doc) return;
     compareState = next;
+    compareDoc = doc;
     notifyTrip();
   }
 
@@ -1825,7 +1850,7 @@
             }, COMPARE_TIMEOUT_MS);
             rawTask.then(function (got) {
               if (settled) {
-                if (got != null) settleCompare('ready');
+                if (got != null) settleCompare('ready', got);
                 return;
               }
               settled = true;
@@ -1851,7 +1876,7 @@
       task.then(function (got) {
         /* null is "no file yet". Drop it so the next ask can load a new one. */
         if (compareTask === task && got == null) compareTask = null;
-        settleCompare(got != null ? 'ready' : 'failed');
+        settleCompare(got != null ? 'ready' : 'failed', got);
         if (done) done();
       }, function () {
         if (compareTask === task) compareTask = null;
@@ -1999,13 +2024,7 @@
       el: el, $: $, tick: tickBook, byId: storeById, listOn: LIST_ON, logo: makeStoreLogo,
       cur: function () { return current; },
       setCur: function (v) { current = v; },
-      setDealsView: function (v) { dealsView = v; },
-      setResumeHold: function (v) { resumeHold = v; },
-      setShown: function (v) { shown = v; },
-      clearSum: clearSum, clearMine: clearMine, dropScreen: dropScreen,
-      tileOf: tileOf, openStore: openStore,
-      stores: function () { return stores; },
-      STORES: STORES, euroUnit: euroUnit, untilOf: untilOf,
+      clearSum: clearSum, euroUnit: euroUnit, untilOf: untilOf,
       markLine: markLine, paintSum: paintSum,
       batch: function () { return batchUntil; },
       showList: showList,
@@ -2073,17 +2092,6 @@
     showList();
   }
 
-  /* The store the icon opens. A readable kmalu preview wins. Anything else follows
-     the usual rule: one open store, or the list. */
-  function storeToOpen(list) {
-    var rows = list || [];
-    var hidden = previewTarget(rows);
-    if (hidden && canOpen(hidden)) return hidden;
-    var open = rows.filter(function (store) { return canOpen(store); });
-    if (open.length === 1) return open[0];
-    return null;
-  }
-
   /* The store tiles are drawn here. mine-list.js is only the tick button and the
      tick rows, and it is not on the wire while the stylesheet is still arriving.
      A page that never opens the list does not fetch that file. */
@@ -2133,6 +2141,7 @@
     current = null;
     dealsView = null;
     resumeHold = false;
+    $('text').textContent = ''; /* first: 245 rows need no new style or place on their way out */
     if (document.body && typeof document.body.removeAttribute === 'function') {
       document.body.removeAttribute('data-store');
     }
@@ -2148,7 +2157,6 @@
     $('store').hidden = false;
     $('back').hidden = true;
     $('text').hidden = true;
-    $('text').textContent = '';
     if (LIST_ON) paintMineWhenReady();
     window.scrollTo(0, 0);
   }
@@ -2343,7 +2351,7 @@
     /* page/deals.html in this repo sits one folder below t2/. On babasms-web the
        same file is the site root, beside t2/. (Aleksej, 10 Nov 2026.) */
     var storesUrl = /\/page\/[^/]*$/.test(location.pathname) ? '../t2/stores.json' : 't2/stores.json';
-    fetch(fresh(storesUrl), {cache: 'no-store'}).then(function (res) {
+    (early.list || fetch(fresh(storesUrl), {cache: 'no-store'})).then(function (res) {
       if (!res.ok) throw new Error('stores');
       return res.json();
     }).then(function (list) {
@@ -2400,7 +2408,10 @@
       /* No signal while the page is open is not "this shop is off". A shop the network
          confirmed today stays as it was. sw.js answers 503 when it could not ask. */
       var confirmed = keep === true && store.stateShow === true && store.stateEnd >= today;
-      return fetch(fresh(stateUrl(store)), {cache: 'no-store'}).then(function (res) {
+      /* This open's own answer, used once: a later wake asks again. */
+      var asked = early[store.id];
+      early[store.id] = null;
+      return (asked || fetch(fresh(stateUrl(store)), {cache: 'no-store'})).then(function (res) {
         if (!current()) return false;
         if (confirmed && res && res.status === 503) return false;
         if (!res || !res.ok || typeof res.json !== 'function') {
@@ -2418,7 +2429,14 @@
             store.probeError = false;
             return false;
           }
-          return probeBrief(store);
+          if (!store.stateShow) return probeBrief(store);
+          /* One download for the tile and the tap. With no deals in it, the send day's file decides. */
+          return ask(store).then(function (got) {
+            if (!current()) return false;
+            if (got.kind !== 'deals') return probeBrief(store);
+            store.readable = true;
+            store.probeError = false;
+          });
         }, function () {
           /* A 200 that is not JSON must not reject the store list. */
           if (!current()) return false;
@@ -2452,7 +2470,7 @@
     applyState: applyState, dealsOpen: dealsOpen, probeStore: probeStore, lineEnded: lineEnded,
     isInternal: isInternal,
     KNOWN: KNOWN, LOOK_BACK: LOOK_BACK, previousSendDay: previousSendDay, fileUrl: fileUrl,
-    tileOf: tileOf, storeToOpen: storeToOpen, closedLine: closedLine, groupByWhen: groupByWhen,
+    tileOf: tileOf, closedLine: closedLine, groupByWhen: groupByWhen,
     matchesHeaderWindow: matchesHeaderWindow, renderDeals: drawDeals, storeLogo: makeStoreLogo,
     MISSING: MISSING, OFFLINE: OFFLINE, PUBLIC: PUBLIC
   };

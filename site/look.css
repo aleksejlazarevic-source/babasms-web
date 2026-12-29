@@ -828,11 +828,6 @@ button.shop:active { transform: scale(0.985); background: #FAFBFC; box-shadow: n
   text-align: center; text-decoration: none;
 }
 .kd-install-note { margin: 12px 0 0; font-size: 22px; line-height: 1.35; color: var(--ink); }
-.kd-later {
-  display: block; width: 100%; min-height: 56px; margin: 16px 0 0; padding: 10px 20px;
-  font: inherit; font-size: 22px; line-height: 1.2;
-  background: transparent; color: var(--ink); border: 2px solid var(--ink); border-radius: 4px; cursor: pointer;
-}
 
 /* Deal row wrappers and crisp floating action links. */
 .deal-wrap { position: relative; min-width: 0; max-width: 100%; border-bottom: 1px solid var(--hair); }
@@ -1245,22 +1240,10 @@ body.pitch:has(.guide-loop) .pitch-scroll {
 .guide-loop > ol > li > .say { grid-row: 1; align-self: start; }
 .guide-loop > ol > li > .aside { grid-row: 2; align-self: start; }
 .guide-loop > ol > li > .pic { grid-row: 3; align-self: end; }
-.guide-loop > ol > li.on {
-  opacity: 1;
-  pointer-events: auto;
-  z-index: 1;
-}
 @media (prefers-reduced-motion: no-preference) {
-  /* The tap already written for this hand. It plays once while that step is showing.
-     The iOS 27 hand uses this same tap (its rules are at the end of the file, after
-     the still place). The keyframes were fitted to hand.png. */
   #setup-ios26.guide-loop .y .tap::after {
     animation: none;
     will-change: translate, scale;
-  }
-  #setup-ios26.guide-loop > ol > li.on .y .tap::after {
-    animation: ios26-hand 2.8s linear 1 both;
-    animation-delay: 0s;
   }
 }
 
@@ -1522,11 +1505,6 @@ body.pitch:has(.guide-loop) .pitch-scroll {
   #setup.guide-loop .fr .y2 .tap > span::after {
     animation: none;
     will-change: translate, scale;
-  }
-  #setup.guide-loop > ol > li.on .fr .tap::after,
-  #setup.guide-loop > ol > li.on .fr .y2 .tap > span::after {
-    animation: ios26-hand 2.8s linear 1 both;
-    animation-delay: 0s;
   }
 }
 

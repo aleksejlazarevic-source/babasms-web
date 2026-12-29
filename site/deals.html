@@ -10,6 +10,20 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="KinDeals">
+<script>
+/* Asked while the page code is on its way. deals.js uses each answer once. */
+(function () {
+  function ask(url) {
+    var got = fetch(url + '?fresh=' + Date.now(), {cache: 'no-store'});
+    got.then(null, function () {});
+    return got;
+  }
+  var early = window.KinDealsEarly = {list: ask((/\/page\/[^/]*$/.test(location.pathname) ? '../' : '') + 't2/stores.json')};
+  ['lidl', 'tus', 'hofer', 'spar', 'leclerc', 'mercator'].forEach(function (id) {
+    early[id] = ask('https://aleksejlazarevic-source.github.io/babasms-web/t/' + id + '/state.json');
+  });
+})();
+</script>
 <link rel="stylesheet" href="look.css">
 </head>
 <body class="app">

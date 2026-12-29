@@ -5,7 +5,7 @@
    A changed shell file changes that name, so
    the installed icon drops the old shell.
    Install saves offline.html and the look it uses. A navigation with no network and no saved copy gets that page. */
-var CACHE = 'kindeals-ed41e09182d9';
+var CACHE = 'kindeals-d37f2232f485';
 var OFFLINE = 'offline.html';
 
 self.addEventListener('install', function (event) {
