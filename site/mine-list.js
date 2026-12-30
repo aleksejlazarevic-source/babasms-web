@@ -414,6 +414,7 @@
       var pressed = host.tick().toggle(store.id, line, cents, until);
       if (found) {
         row.setAttribute('aria-pressed', pressed ? 'true' : 'false');
+        if (found.done) found.done(line, pressed);
         return;
       }
       if (keep) {

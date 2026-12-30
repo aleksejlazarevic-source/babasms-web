@@ -777,6 +777,7 @@
 
   function savePlace() {
     if (!LIST_ON || !placeOn || resumeHold || !current) return;
+    if (root.KinDealsSearchView && root.KinDealsSearchView.isOn()) return; /* the shop's deals are put away */
     placeApi().save(current.id, sectionName(), askedDay());
   }
 
@@ -1419,10 +1420,12 @@
       drawDeals(view.lines, view.later);
       placeClosedLine(line);
       if (LIST_ON) paintSum();
+      paintStoreSearch();
       if (current) armPhotos(current);
       armCompare(function () { refreshComparisons(); });
     } else {
       dealsView = null;
+      leaveSearch();
       drawMessage(view);
       if (LIST_ON) clearSum();
     }
@@ -2204,15 +2207,43 @@
         stores: function () { return stores; },
         order: function (id) { return stores.indexOf(storeById(id)); },
         day: function (iso) { return iso ? shortDate(parseIso(iso)) : ''; },
-        deals: searchDeals
+        deals: function () { return searchDeals(); }
+      });
+    });
+  }
+
+  var IN_STORE = {lidl: 'Lidlu', tus: 'Tušu', hofer: 'Hoferju', spar: 'Sparu', leclerc: 'E.Leclercu', mercator: 'Mercatorju'};
+
+  /* The same field above one shop's deals. It looks only there. */
+  function paintStoreSearch() {
+    var store = current;
+    if (!LIST_ON || !store) return;
+    ensureExtra(paintStoreSearch, 'search-view.js', function () { return !!root.KinDealsSearchView; }, function () {
+      if (current !== store || !dealsView) return;
+      root.KinDealsSearchView.attach({
+        one: store, where: IN_STORE[store.id] || store.name,
+        el: el, logo: makeStoreLogo, ready: ensureMine, showList: showList,
+        done: function (line, pressed) {
+          markLine(line, pressed);
+          paintSum();
+        },
+        place: function (box, out) {
+          var text = $('text');
+          text.parentNode.insertBefore(box, text);
+          text.parentNode.insertBefore(out, text.nextSibling);
+        },
+        stores: function () { return [store]; },
+        order: function () { return 0; },
+        day: function (iso) { return iso ? shortDate(parseIso(iso)) : ''; },
+        deals: function () { return searchDeals([store]); }
       });
     });
   }
 
   /* One promise per shop: the lines its own page draws today. A shop that shows none says why. */
-  function searchDeals() {
+  function searchDeals(only) {
     var day = askedDay();
-    return stores.map(function (store) {
+    return (only || stores).map(function (store) {
       var last = answers[store.id];
       if (!dealsOpen(store)) return Promise.resolve({store: store, why: store.probeError || store.unasked ? 'failed' : (store.soon ? 'soon' : 'none')});
       return (last && last.day === day && Date.now() - last.at <= STALE_MS ? last.got : ask(store)).then(function (got) {
