@@ -387,6 +387,7 @@
         was.appendChild(document.createTextNode(host.euroUnit(parsed.was, parsed.wasUnit)));
         cost.appendChild(was);
       }
+      if (parsed.only) meta.appendChild(host.el('span', 'who only', parsed.only));
       if (parsed.who === 'plus') meta.appendChild(host.el('span', 'who', 'z Lidl Plus'));
       if (parsed.who === 'voucher') {
         meta.appendChild(host.el('span', 'who', 'z bonom ' + root.KinDealsPrice.euro(parsed.now)));
@@ -395,7 +396,7 @@
       whenText = found ? found.when : (hideWhen ? '' : (parsed.when || ''));
       if (parsed.cond) whenText = whenText ? whenText + ', ' + parsed.cond : parsed.cond;
       if (whenText) meta.appendChild(host.el('span', 'when', whenText));
-      if (parsed.who || whenText || (store && store.card === true)) row.appendChild(meta);
+      if (parsed.only || parsed.who || whenText || (store && store.card === true)) row.appendChild(meta);
       row.appendChild(cost);
     }
     /* The leaflet end, read while the store still has it. A retick after the
