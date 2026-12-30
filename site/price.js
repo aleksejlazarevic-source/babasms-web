@@ -8,6 +8,8 @@
   var STOCK_DATE = / (od \d{1,2}\.\d{1,2}\. do razprodaje zalog)$/i;
   var DATE = / ((?:od \d{1,2}\.\d{1,2}\. do \d{1,2}\.\d{1,2}\.|samo \d{1,2}\.\d{1,2}\.|od \d{1,2}\.\d{1,2}\.|do \d{1,2}\.\d{1,2}\.))$/;
   var COND = ', ob nakupu';
+  /* The shops a deal counts in, when not all. babasms/conditions.py writes it before the days, after a condition. */
+  var ONLY = /^(.*\d,\d{2}.*), samo v ([^\d,]+?)((?: (?:od|do|samo) \d.*)?\+?)$/;
   var VOUCHER = /^(.*) (\d+,\d{2}) po odštetem bonu \(cena, ki jo plačate (\d+,\d{2})\)$/;
   var PER_KILO_PAIR = /^(.*) (\d+,\d{2})\/kg \((\d+,\d{2})\/kg\)$/;
   var PAIR = /^(.*) (\d+,\d{2}) \((\d+,\d{2})\)$/;
@@ -144,8 +146,13 @@
   }
 
   function parse(line) {
+    var only, parsed;
     if (typeof line !== 'string' || line.length === 0) return null;
-    return parseStandard(line) || parseCondAfter(line);
+    only = line.match(ONLY);
+    if (only) line = only[1] + only[3];
+    parsed = parseStandard(line) || parseCondAfter(line);
+    if (parsed) parsed.only = only ? 'samo v ' + only[2] : '';
+    return parsed;
   }
 
   function summable(parsed) {

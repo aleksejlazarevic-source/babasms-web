@@ -13,7 +13,7 @@
   var ALSO_CALLED = [[/\bpp natur/g, 'pp perutnina ptuj natur'], [/\blindor\b/g, 'lindor lindt']];
   var SHELF = {'MESO': 'meso', 'RIBE': 'ribe', 'MLEČNI IZDELKI': 'mlecni', 'SLADKO': 'sladko', 'ZA SHRAMBO': 'shramba',
     'ZAMRZNJENO': 'zamrznjeno', 'PIJAČE': 'pijace', 'KRUH IN PECIVO': 'kruh', 'SADJE IN ZELENJAVA': 'zelenjava'};
-  var SHOPS = {lidl: ['lidl', 'lidlu', 'lidla'], hofer: ['hofer', 'hoferju', 'hoferja', 'hofr'], spar: ['spar', 'sparu', 'spara', 'interspar'],
+  var SHOPS = {lidl: ['lidl', 'lidlu', 'lidla'], hofer: ['hofer', 'hoferju', 'hoferja', 'hofr'], spar: ['spar', 'sparu', 'spara', 'interspar', 'despar'],
     tus: ['tus', 'tusu', 'tusa'], leclerc: ['leclerc', 'leclercu', 'eleclerc', 'leklerk'], mercator: ['mercator', 'mercatorju', 'mercatorja', 'merkator', 'merkatorju']};
   var ENDINGS = ['ovega', 'ovemu', 'ovimi', 'ovih', 'ovim', 'ovem', 'ega', 'emu', 'imi', 'ami', 'ama', 'ovo', 'ova', 'ove', 'ovi',
     'em', 'om', 'am', 'im', 'ih', 'ah', 'eh', 'ov', 'ev', 'mi', 'a', 'e', 'i', 'o', 'u'];

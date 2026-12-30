@@ -715,7 +715,8 @@
     date = dateCheck(parsed.when, todayIso, days, use);
     if (!date.ok) return {state: 'date', parsed: parsed, cents: null, hint: date.hint};
     cents = use.price.summable(parsed);
-    if (cents === null || parsed.who === 'voucher' || PER_KG.test(line)) {
+    /* A deal for some shops only: the map does not know which branch is an INTERSPAR. */
+    if (cents === null || parsed.only || parsed.who === 'voucher' || PER_KG.test(line)) {
       return {state: 'unknown', parsed: parsed, cents: null, hint: ''};
     }
     return {state: 'ok', parsed: parsed, cents: cents, hint: ''};

@@ -1113,6 +1113,7 @@
       was.appendChild(document.createTextNode(euroUnit(parsed.was, parsed.wasUnit)));
       cost.appendChild(was);
     }
+    if (parsed.only) meta.appendChild(el('span', 'who only', parsed.only));
     if (parsed.who === 'plus') meta.appendChild(el('span', 'who', 'z Lidl Plus'));
     if (parsed.who === 'voucher') {
       meta.appendChild(el('span', 'who', 'z bonom ' + root.KinDealsPrice.euro(parsed.now)));
@@ -1120,7 +1121,7 @@
     if (current && current.card === true) meta.appendChild(el('span', 'who', 's kartico'));
     whenText = laterWhen(parsed, startIso);
     if (whenText) meta.appendChild(el('span', 'when', whenText));
-    if (parsed.who || whenText || (current && current.card === true)) row.appendChild(meta);
+    if (parsed.only || parsed.who || whenText || (current && current.card === true)) row.appendChild(meta);
     row.appendChild(cost);
     return wrapLine(row, line);
   }
