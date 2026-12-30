@@ -230,6 +230,7 @@
   }
 
   function openMine() {
+    if (host.leaveSearch) host.leaveSearch();
     on = true;
     host.setCur(null);
     clearButton();
@@ -348,10 +349,13 @@
     return glueMeasure(name);
   }
 
-  function pickRow(line, store, keep, hideWhen) {
+  /* found: a row in the search. It names its own last day and shop, and it stays when it is unticked.
+     One that starts later has no +, as on the shop's own page. */
+  function pickRow(line, store, keep, hideWhen, found) {
     var parsed = root.KinDealsPrice.parse(line);
     var cents = parsed ? root.KinDealsPrice.summable(parsed) : null;
-    var row = document.createElement('button');
+    var later = !!(found && found.later);
+    var row = document.createElement(later ? 'p' : 'button');
     var cost;
     var meta;
     var was;
@@ -359,13 +363,16 @@
     var nowNum;
     var nowUnit;
     if (!store) store = host.cur();
-    row.type = 'button';
-    row.className = 'deal pick';
+    if (!later) row.type = 'button';
+    row.className = later ? 'deal later-deal' : 'deal pick';
     row.setAttribute('data-line', line);
-    row.setAttribute('aria-pressed', host.tick().has(store.id, line) ? 'true' : 'false');
-    row.appendChild(host.el('span', 'tick'));
+    if (!later) {
+      row.setAttribute('aria-pressed', host.tick().has(store.id, line) ? 'true' : 'false');
+      row.appendChild(host.el('span', 'tick'));
+    }
     if (!parsed) {
       row.appendChild(host.el('span', 'what', shownName(line)));
+      if (found && found.when) row.appendChild(host.el('span', 'when', found.when));
       if (store && store.card === true) row.appendChild(host.el('span', 'who', 's kartico'));
     } else {
       row.appendChild(host.el('span', 'what', shownName(parsed.name)));
@@ -385,7 +392,7 @@
         meta.appendChild(host.el('span', 'who', 'z bonom ' + root.KinDealsPrice.euro(parsed.now)));
       }
       if (store && store.card === true) meta.appendChild(host.el('span', 'who', 's kartico'));
-      whenText = hideWhen ? '' : (parsed.when || '');
+      whenText = found ? found.when : (hideWhen ? '' : (parsed.when || ''));
       if (parsed.cond) whenText = whenText ? whenText + ', ' + parsed.cond : parsed.cond;
       if (whenText) meta.appendChild(host.el('span', 'when', whenText));
       if (parsed.who || whenText || (store && store.card === true)) row.appendChild(meta);
@@ -400,9 +407,14 @@
     var head = host.el('div', 'deal-head');
     head.appendChild(row);
     wrap.appendChild(head);
+    if (later) return wrap;
     row.addEventListener('click', function () {
-      var until = keep ? keptUntil : host.batch();
+      var until = keep ? keptUntil : (found ? found.until : host.batch());
       var pressed = host.tick().toggle(store.id, line, cents, until);
+      if (found) {
+        row.setAttribute('aria-pressed', pressed ? 'true' : 'false');
+        return;
+      }
       if (keep) {
         if (!pressed) drop(row, store);
         else if (host.syncCompare) host.syncCompare(wrap, store, line);
@@ -413,7 +425,7 @@
       if (host.syncCompare) host.syncCompare(wrap, store, line);
     });
     try {
-      if (host.syncCompare && host.tick().has(store.id, line)) host.syncCompare(wrap, store, line);
+      if (!found && host.syncCompare && host.tick().has(store.id, line)) host.syncCompare(wrap, store, line);
     } catch (err) {}
     return wrap;
   }

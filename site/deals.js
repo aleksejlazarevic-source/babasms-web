@@ -271,6 +271,7 @@
     var currentSection = '';
     var laterLines = [];
     var endedLines = [];
+    var ends = {}; /* the last day of each line, by its start day when that is still ahead: the search prints it */
     var laterByStart = {};
     var laterOrder = [];
 
@@ -300,6 +301,11 @@
       laterLines.push(line);
     }
 
+    function keepEnd(key, day) {
+      var iso = isoOf(day);
+      if (!ends[key] || ends[key] < iso) ends[key] = iso;
+    }
+
     /* Past the leaflet, a carried line with no end day ended with the leaflet.
        samo, a printed range, do, and a dated block each name their own last day. */
     function take(line) {
@@ -315,11 +321,13 @@
       }
       if (validTo >= today && validFrom <= today) {
         if (validTo > lastEnd) lastEnd = validTo;
+        keepEnd(line, validTo);
         section.push(line);
         return;
       }
       if (validFrom > today && validTo >= today && validFrom >= windowStart && validFrom <= windowEnd) {
         addLater(line, validFrom);
+        keepEnd(isoOf(validFrom) + line, validTo);
         return;
       }
       if (validTo < today) endedLines.push(line);
@@ -423,7 +431,7 @@
        carried batch's last kept day. lines stay today's deals. later is the start-day blocks. */
     return {
       kind: 'deals', lines: out, until: isoOf(carry ? lastEnd : windowEnd),
-      later: sortedLater(), laterLines: laterLines, ended: endedLines
+      later: sortedLater(), laterLines: laterLines, ended: endedLines, ends: ends
     };
   }
 
@@ -1507,6 +1515,7 @@
     tintPhoneBar();
     if (LIST_ON) clearSum();
     clearMine();
+    leaveSearch();
     if (root.KinDealsMine) root.KinDealsMine.leave();
     $('list').hidden = true;
     var heading = $('store');
@@ -2014,6 +2023,7 @@
         if (root.KinDealsMine.repaint) root.KinDealsMine.repaint();
       } else {
         paintTiles();
+        if (root.KinDealsSearchView) root.KinDealsSearchView.refresh();
       }
       refreshComparisons();
     }, function () {});
@@ -2027,7 +2037,7 @@
       clearSum: clearSum, euroUnit: euroUnit, untilOf: untilOf,
       markLine: markLine, paintSum: paintSum,
       batch: function () { return batchUntil; },
-      showList: showList,
+      showList: showList, leaveSearch: leaveSearch,
       askedDay: askedDay, today: askedDay, dealsOpen: dealsOpen,
       storeById: storeById, isOpen: dealsOpen,
       syncCompare: syncCompare, afterMine: afterMine,
@@ -2073,6 +2083,12 @@
       root.KinDealsMine.use(mineHost());
       ensureMine.wait = null;
       for (i = 0; i < q.length; i++) q[i]();
+    };
+    s.onerror = function () {
+      var q = ensureMine.wait || [];
+      ensureMine.wait = null;
+      ensureMine.begun = false;
+      q.forEach(function (f) { if (f.failed) f.failed(); });
     };
     document.head.appendChild(s);
   }
@@ -2148,6 +2164,7 @@
     tintPhoneBar();
     if (LIST_ON) clearSum();
     clearMine();
+    leaveSearch();
     if (root.KinDealsMine) root.KinDealsMine.leave();
     dropScreen();
     shown = '';
@@ -2158,7 +2175,62 @@
     $('back').hidden = true;
     $('text').hidden = true;
     if (LIST_ON) paintMineWhenReady();
+    paintSearch();
     window.scrollTo(0, 0);
+  }
+
+  function leaveSearch() {
+    if (root.KinDealsSearchView) root.KinDealsSearchView.leave();
+  }
+
+  /* One field above the shops. search-view.js comes after the shops are drawn; without it the page is as before. */
+  function paintSearch() {
+    if (!LIST_ON || !openCount().length) return;
+    ensureExtra(paintSearch, 'search-view.js', function () { return !!root.KinDealsSearchView; }, function () {
+      if (current || $('list').hidden) return;
+      root.KinDealsSearchView.attach({
+        el: el, logo: makeStoreLogo, ready: ensureMine,
+        head: function (title) {
+          if (root.KinDealsMine) root.KinDealsMine.leave();
+          $('store').textContent = title;
+          $('back').hidden = false;
+        },
+        place: function (box, out) {
+          var at = $('mine-open') || $('list');
+          at.parentNode.insertBefore(box, at);
+          $('list').parentNode.insertBefore(out, $('list').nextSibling);
+        },
+        stores: function () { return stores; },
+        order: function (id) { return stores.indexOf(storeById(id)); },
+        day: function (iso) { return iso ? shortDate(parseIso(iso)) : ''; },
+        deals: searchDeals
+      });
+    });
+  }
+
+  /* One promise per shop: the lines its own page draws today. A shop that shows none says why. */
+  function searchDeals() {
+    var day = askedDay();
+    return stores.map(function (store) {
+      var last = answers[store.id];
+      if (!dealsOpen(store)) return Promise.resolve({store: store, why: store.probeError || store.unasked ? 'failed' : (store.soon ? 'soon' : 'none')});
+      return (last && last.day === day && Date.now() - last.at <= STALE_MS ? last.got : ask(store)).then(function (got) {
+        var rows = [];
+        var section = '';
+        if (got.kind !== 'deals') return {store: store, why: got.kind === 'offline' || got.kind === 'missing' ? 'failed' : 'none'};
+        got.lines.forEach(function (line, i) {
+          var kind = line === '' || (i > 0 && isInternal(line)) ? '' : kindOf(line, i);
+          if (kind === 'section') section = line;
+          if (kind === 'deal') rows.push({line: line, section: section, end: got.ends[line]});
+        });
+        (got.later || []).forEach(function (block) {
+          block.sections.forEach(function (sec) {
+            sec.lines.forEach(function (line) { rows.push({line: line, section: sec.name, start: block.start, end: got.ends[block.start + line]}); });
+          });
+        });
+        return {store: store, why: rows.length ? '' : 'none', rows: rows, until: got.until};
+      }).then(null, function () { return {store: store, why: 'failed'}; });
+    });
   }
 
   /* The button waits for mine-list.js. The tiles above are already on the screen. */
@@ -2419,8 +2491,10 @@
           if (previewTarget([store])) return probeBrief(store);
           store.readable = false;
           store.probeError = false;
+          store.unasked = !res || res.status !== 404; /* no answer is not "no deals": the search says so */
           return false;
         }
+        store.unasked = false;
         return res.json().then(function (doc) {
           if (!current()) return false;
           applyState(store, doc, today, true);
