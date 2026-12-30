@@ -15,9 +15,6 @@
   /* Same pack when the implied quantity (cents / unit cents) is within 5%.
      (guess, 7 Dec 2026) */
   var PACK_SLACK = 0.05;
-  /* A similar product whose unit price is more than twice as far away is another kind of
-     thing (truffle paste and ketchup), so nobody is called cheaper on it. (guess, 27 Dec 2026) */
-  var SIMILAR_MAX_RATIO = 2;
   var cached = null;
   var loadState = 'pending';
 
@@ -385,7 +382,7 @@
     var i, c;
     for (i = 0; i < list.length; i++) {
       c = list[i];
-      if (!isCheaper(c, entry)) continue;
+      if (differentPack(c, entry) || !isCheaper(c, entry)) continue; /* another size is not the same product */
       if (!best || beats(c, best)) best = c;
     }
     return best;
@@ -537,19 +534,8 @@
   }
 
   function exactSentence(c, entry, label) {
-    var diff, body, unitDiff, unitLabel;
-    body = euroCents(c.cents);
-    if (typeof entry.price_cents === 'number') {
-      diff = entry.price_cents - c.cents;
-      if (diff > 0) body = body + ' (\u2212' + euroCents(diff) + ')';
-      else if (!labelsClash(c, entry) && differentPack(c, entry) && c.unit_cents < entry.unit_cents) {
-        unitDiff = entry.unit_cents - c.unit_cents;
-        unitLabel = c.unit_label || entry.unit_label;
-        body = body + ' (' + unitPriceText(c.unit_cents, c.unit_label) + ', \u2212' +
-          unitPriceText(unitDiff, unitLabel) + ')';
-      }
-    }
-    return 'Ceneje v ' + inStore(label) + ': ' + body;
+    var diff = typeof entry.price_cents === 'number' ? entry.price_cents - c.cents : 0;
+    return 'Ceneje v ' + inStore(label) + ': ' + euroCents(c.cents) + (diff > 0 ? ' (\u2212' + euroCents(diff) + ')' : '');
   }
 
   function paintExact(doc, box, c, entry, host, storeId, line, storeById) {
@@ -701,110 +687,75 @@
     return n > 0 ? 1 : (n < 0 ? -1 : 0);
   }
 
-  /* Another store's price against this deal. side: -1 cheaper there, 1 cheaper here, 0 tied,
-     null when it cannot be said. diff: cents on the same pack, or 0. far: too dear to compare.
-     Only the same product may be compared without a unit price. */
-  function standing(c, entry, sameItem) {
-    var rel = packRelation(c, entry);
+  /* The same product in another store against this deal. side: -1 cheaper there, 1 cheaper here, 0 tied,
+     null when it cannot be said. diff: cents. */
+  function standing(c, entry) {
     var byPack = c.cents - entry.price_cents;
-    var byUnit = c.unit_cents - entry.unit_cents;
-    if (rel === 'unknown') {
-      if (!sameItem || labelsClash(c, entry) || !posNum(c.cents) || !posNum(entry.price_cents)) {
-        return {side: null, diff: 0, far: false};
-      }
-      if (differentPack(c, entry)) return {side: sign(byUnit), diff: 0, far: false};
-      return {side: sign(byPack), diff: Math.abs(byPack), far: false};
-    }
-    if (!sameItem && (c.unit_cents > entry.unit_cents * SIMILAR_MAX_RATIO ||
-        entry.unit_cents > c.unit_cents * SIMILAR_MAX_RATIO)) {
-      return {side: null, diff: 0, far: byUnit > 0};
-    }
-    if (rel === 'different') return {side: sign(byUnit), diff: 0, far: false};
+    if (labelsClash(c, entry) || !posNum(c.cents) || !posNum(entry.price_cents)) return {side: null, diff: 0};
     /* A few grams more or less can turn the two prices against each other. */
-    if (byPack * byUnit < 0) return {side: 0, diff: 0, far: false};
-    return {side: sign(byPack), diff: Math.abs(byPack), far: false};
+    if (packRelation(c, entry) !== 'unknown' && byPack * (c.unit_cents - entry.unit_cents) < 0) return {side: 0, diff: 0};
+    return {side: sign(byPack), diff: Math.abs(byPack)};
   }
 
-  function elsewhere(name, diff) {
+  /* only: a deal that counts in some shops of the chain never loses that mark (Aleksej, 29 Dec 2026). */
+  function elsewhere(name, diff, cond) {
+    var only = /(?:^|, )(samo v [^,]+)/.exec(cond || '');
     return {
-      label: 'Ceneje v ' + inStore(name) + (diff > 0 ? ' (\u2212' + shortEuro(diff) + ')' : ''),
+      label: 'Ceneje ' + (only ? only[1] : 'v ' + inStore(name)) + (diff > 0 ? ' (\u2212' + shortEuro(diff) + ')' : ''),
       cls: 'is-elsewhere'
     };
   }
 
-  /* The pill. "Ceneje tukaj" needs one dearer store and not one price that is lower, tied or
-     impossible to compare. same: the same product elsewhere, also when it is not in the panel. */
-  function verdictOf(entry, found, same, shelf, hist, storeById) {
-    var best = null;
-    var nearest = null;
-    var here = true;
-    var amount = true;
-    var names = [];
-    var count = found.similar.length;
-    var i, st;
-
-    function name(c) {
-      return storeLabel(c, storeById);
+  /* Is this deal in the list the panel opens? */
+  function isShown(c, list) {
+    var i;
+    for (i = 0; i < list.length; i++) {
+      if (list[i].store === c.store && list[i].line === c.line) return true;
     }
-
-    function weigh(c, known, shown) {
-      if (known.side === null && known.far) return;
-      if (known.side !== 1) {
-        here = false;
-        return;
-      }
-      if (!posNum(c.unit_cents)) amount = false;
-      if (!nearest || c.unit_cents < nearest.unit) {
-        nearest = {unit: c.unit_cents, diff: shown ? known.diff : 0};
-      }
-    }
-
-    if (found.exact) {
-      st = standing(found.exact, entry, true);
-      return elsewhere(name(found.exact), st.side === -1 ? st.diff : 0);
-    }
-    if (shelf) {
-      st = standing(shelf, entry, true);
-      if (st.side === -1) return elsewhere(shelf.name, st.diff);
-      weigh(shelf, st, true);
-      names.push(shelf.name);
-      count += 1;
-    }
-    for (i = 0; i < same.length; i++) weigh(same[i], standing(same[i], entry, true), false);
-    for (i = 0; i < found.similar.length; i++) {
-      st = standing(found.similar[i], entry, false);
-      if (st.side === -1 && (!best || found.similar[i].unit_cents < best.c.unit_cents)) {
-        best = {c: found.similar[i], diff: st.diff};
-      }
-      weigh(found.similar[i], st, true);
-      if (names.indexOf(name(found.similar[i])) < 0) names.push(name(found.similar[i]));
-    }
-    if (best) {
-      st = elsewhere(name(best.c), best.diff);
-      st.row = best.c;
-      return st;
-    }
-    if (here && nearest) {
-      return {
-        label: 'Ceneje tukaj' + (amount && nearest.diff > 0 ? ' (' + shortEuro(nearest.diff) + ')' : ''),
-        cls: 'is-best'
-      };
-    }
-    if (/^Najni\u017eja cena/.test(hist)) return {label: 'Najni\u017eja cena', cls: 'is-best'};
-    if (names.length === 1) return {label: 'Tudi v ' + inStore(names[0]), cls: ''};
-    if (names.length) return {label: 'Tudi drugje (' + count + ')', cls: ''};
-    return {label: 'Primerjava cen', cls: ''};
+    return false;
   }
 
-  /* The store the pill names comes first in the list. */
-  function rowFirst(list, row) {
-    var out = [row];
-    var i;
-    if (!row) return list;
-    for (i = 0; i < list.length; i++) {
-      if (list[i] !== row) out.push(list[i]);
+  /* The pill. "Ceneje" is said only of the same product: the same brand, kind and size. Everything else is
+     "Podobno", whatever it costs. (Aleksej, 30 Dec 2026) same: that product in the other stores' leaflets. */
+  function verdictOf(entry, found, same, shelf, hist, storeById) {
+    var known = [];
+    var nearest = null;
+    var here = true;
+    var names = [];
+    var i, st;
+
+    if (found.exact) {
+      st = standing(found.exact, entry);
+      return elsewhere(storeLabel(found.exact, storeById), st.side === -1 ? st.diff : 0, condText(found.exact));
     }
-    return out;
+    if (shelf && packRelation(shelf, entry) === 'same') {
+      st = standing(shelf, entry);
+      if (st.side === -1) return elsewhere(shelf.name, st.diff);
+      known.push(st);
+    }
+    for (i = 0; i < same.length; i++) {
+      if (differentPack(same[i], entry)) continue;
+      st = standing(same[i], entry);
+      st.hidden = !isShown(same[i], found.similar);
+      known.push(st);
+    }
+    for (i = 0; i < known.length; i++) {
+      if (known[i].side !== 1) here = false;
+      else if (nearest === null || known[i].diff < nearest.diff) nearest = known[i];
+    }
+    /* An amount is said only when the panel shows the price it comes from. */
+    if (here && nearest !== null) {
+      return {label: 'Ceneje tukaj' + (nearest.diff > 0 && !nearest.hidden ? ' (' + shortEuro(nearest.diff) + ')' : ''), cls: 'is-best'};
+    }
+    if (/^Najni\u017eja cena/.test(hist)) return {label: 'Najni\u017eja cena', cls: 'is-best'};
+    for (i = 0; i < found.similar.length; i++) {
+      st = storeLabel(found.similar[i], storeById);
+      if (names.indexOf(st) < 0) names.push(st);
+    }
+    if (names.length === 1) return {label: 'Podobno v ' + inStore(names[0]), cls: ''};
+    if (names.length) return {label: 'Podobno drugje (' + found.similar.length + ')', cls: ''};
+    if (shelf) return {label: 'Tudi v ' + inStore(shelf.name), cls: ''};
+    return {label: 'Primerjava cen', cls: ''};
   }
 
   function renderPanel(storeId, line, host, doc) {
@@ -836,7 +787,7 @@
     if (shelf) box.appendChild(el(node, 'p', 'cmp-shelf', shelfLine(shelf.shelf, entry, shelf.rel)));
     if (hist) box.appendChild(el(node, 'p', 'cmp-hist', hist));
     if (found.similar.length) {
-      paintSimilar(node, box, rowFirst(found.similar, verdict.row), host, storeId, line, ctx.storeById);
+      paintSimilar(node, box, found.similar, host, storeId, line, ctx.storeById);
     }
     return box;
   }
