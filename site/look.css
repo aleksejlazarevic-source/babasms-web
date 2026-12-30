@@ -137,7 +137,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .d .ap .ic { display: block; width: 4.4em; height: 4.4em; border-radius: 1em; overflow: hidden; flex: none; }
 .d .ap .ic svg, .d .ic4 svg { display: block; width: 100%; height: 100%; }
 .d .ap > span { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.d .ic4 { display: block; width: 3.4em; height: 3.4em; border-radius: 0.8em; overflow: hidden; flex: none; border: 0.05em solid rgba(0, 0, 0, 0.12); background: var(--tag); }
+.d .ic4 { display: block; width: 3.4em; height: 3.4em; border-radius: 0.8em; overflow: hidden; flex: none; background: #17b3c0; }
 .d .chev { width: 2.5em; height: 2.5em; border-radius: 50%; background: #e9e9ee; display: grid; place-items: center; flex: none; }
 
 /* ----- How the pictures are put together: half a phone, and a hand -----
@@ -1589,7 +1589,7 @@ body.pitch:has(.guide-loop) .pitch-scroll {
 #setup .card .ic4{width:2.5em;height:2.5em}
 #setup .card .nm{font-size:.95em;font-weight:600}
 #setup .home.m-pop{height:auto;overflow:visible;min-height:13em;background:#f2f2f7;text-align:center;padding-top:3em}
-#setup .home .m-icon{background:#ffd500 url("icon-180.png") center/cover no-repeat}
+#setup .home .m-icon{background:#17b3c0 url("kindeals-180.png") center/cover no-repeat}
 #setup .home .kd{display:block;margin-top:.35em;font-size:13px;color:#000}
 /* iOS 26 motion. Sheet rise and swipe use the shared keyframes (guess, D6). */
 #setup-ios26 .z2 .menu .r.tap,#setup-ios26 .z5 .go{position:relative}
@@ -1610,7 +1610,7 @@ body.pitch:has(.guide-loop) .pitch-scroll {
 #setup-ios26 .web i{flex:none;width:2.5em;height:1.45em;border-radius:1em;background:#34c759;position:relative}
 #setup-ios26 .web i:after{content:"";position:absolute;top:.12em;right:.12em;width:1.2em;height:1.2em;border-radius:50%;background:#fff}
 #setup-ios26 .home.m-pop{height:auto;overflow:visible;min-height:12em;border:0;border-radius:1.2em;background:#f2f2f7;text-align:center;padding:3.2em 0 1.4em}
-#setup-ios26 .home .m-icon{width:3.6em;height:3.6em;margin:0 auto;border-radius:.8em;background:#ffd500 url("icon-180.png") center/cover}
+#setup-ios26 .home .m-icon{width:3.6em;height:3.6em;margin:0 auto;border-radius:.8em;background:#17b3c0 url("kindeals-180.png") center/cover}
 #setup-ios26 .home .kd{display:block;margin-top:.4em;font-size:13px;color:#000}
 
 @media (prefers-reduced-motion:no-preference){
