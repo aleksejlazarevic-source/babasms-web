@@ -1,4 +1,6 @@
 /* KinDeals: the search screen. One field above the shops. A tap puts the shops away and shows what is found.
+   The same field stands on a shop's own page (host.one): there it looks in that shop only, and the shop's deals
+   stay on the screen until she has typed something (Aleksej, 30 Dec 2026: "There's no search in each store.").
    Loaded after the shops are drawn, so nobody waits for it, and a failure leaves the shops as they were.
    What she types is never sent and never saved. Sizes are guesses, 29 Dec 2026, until seen on a phone. */
 (function (root) {
@@ -17,7 +19,8 @@
     '.find input:focus{outline:3px solid #1A4B9C;outline-offset:1px}' +
     '.find>svg{position:absolute;left:18px;top:21px;width:26px;height:26px;fill:none;stroke:var(--ink);stroke-width:2.4;stroke-linecap:round;pointer-events:none}' +
     '.find-clear{position:absolute;right:6px;top:6px;width:56px;height:56px;border:0;background:transparent;color:var(--ink);font-size:18px;font-weight:600}' +
-    '.finding #list,.finding #mine-open{display:none!important}' +
+    '.finding #list,.finding #mine-open,.finding-one #text{display:none!important}' +
+    '.find-one{margin:16px 0}.find-all{display:block;width:100%;min-height:64px;margin-top:20px;border:2px solid #18181B;border-radius:var(--r-card);background:var(--paper);color:var(--ink);font-size:21px;font-weight:600}' +
     '.finding .find{position:sticky;top:var(--bar-h);z-index:3;margin:0 calc(-1*var(--side));padding:12px var(--side);background:var(--paper)}' +
     '.finding .find>svg{left:calc(var(--side) + 18px);top:33px}.finding .find-clear{right:calc(var(--side) + 6px);top:18px}' +
     '.find-say{margin:12px 0 0;font-size:22px;line-height:1.35}.find-say b{font-weight:700}' +
@@ -43,6 +46,7 @@
   var askedAt = 0;
   var turn = 0;
   var timer = 0;
+  var next = '';      /* asked for in one shop, now wanted in all of them */
 
   function el(tag, cls, text) { return host.el(tag, cls, text); }
 
@@ -146,10 +150,10 @@
     var logo = host.logo(deal.store);
     if (logo) shop.appendChild(logo);
     shop.appendChild(el('span', '', deal.shop.name));
-    row.appendChild(shop);
+    if (!host.one) row.appendChild(shop);
     row.setAttribute('data-store', deal.store);
     row.appendChild(root.KinDealsMine.row(deal.line, deal.shop, false, false,
-      {until: deal.until, when: days(deal), later: !!deal.start}));
+      {until: deal.until, when: days(deal), later: !!deal.start, done: host.done}));
     return row;
   }
 
@@ -210,7 +214,7 @@
 
   function paint() {
     var typed = input.value.trim();
-    var found, name;
+    if (host.one) return paintOne(typed);
     if (!on) return;
     out.textContent = '';
     box.querySelector('.find-clear').hidden = !typed;
@@ -227,6 +231,11 @@
       say('Trenutek …');
       return;
     }
+    answer(typed);
+  }
+
+  function answer(typed) {
+    var found, name;
     /* A shop that did not load may have it. She must know before she reads that there is none. */
     if (quiet.wait.length) say('Še nalagam: ' + quiet.wait.join(', ') + ' …');
     if (quiet.failed.length) say('Zdaj se ne naloži: ' + quiet.failed.join(', ') + '. Poskusi malo kasneje.');
@@ -237,12 +246,12 @@
     }
     name = found.fixed || typed;
     if (found.fixed && found.items.length) say('Iščem: ' + quoted(found.fixed));
-    if (found.unsaid) say('Besede ' + quoted(typed) + ' ni v nobeni akciji. Kažemo: ' + found.name + '.');
+    if (found.unsaid) say('Besede ' + quoted(typed) + (host.one ? ' v ' + host.where + ' ni' : ' ni') + ' v nobeni akciji. Kažemo: ' + found.name + '.');
     if (found.items.length) {
       out.appendChild(el('h2', 'find-head', found.items.length === 1 ? 'Našli smo 1 akcijo' : 'Najdene akcije: ' + found.items.length));
       drawDeals(found.items);
     } else {
-      say(found.name && !quiet.failed.length && !quiet.wait.length ? quoted(name) + ' zdaj ni v akciji.' : quoted(name) + ' zdaj ne najdemo med akcijami.');
+      say(quoted(name) + (host.one ? ' v ' + host.where : '') + (found.name && !quiet.failed.length && !quiet.wait.length ? ' zdaj ni v akciji.' : ' zdaj ne najdemo med akcijami.'));
     }
     if (found.also.length) {
       out.appendChild(el('h2', 'find-head', 'Podobno'));
@@ -252,6 +261,10 @@
       out.appendChild(el('h2', 'find-head', 'Najbližje: ' + found.nearName));
       drawDeals(found.near);
     }
+    if (host.one) {
+      if (!found.items.length) allShops(typed);
+      return;
+    }
     if (!found.items.length && !found.also.length && !found.near.length) {
       say('Poskusi z drugo besedo ali tapni:');
       kindButtons();
@@ -260,7 +273,35 @@
     if (quiet.soon.length) say('V iskanju še ni: ' + quiet.soon.join(', ') + '.', 'find-note');
   }
 
+  /* In one shop her deals stay until she types, and come back when the field is empty. */
+  function paintOne(typed) {
+    var was = on;
+    on = typed.length > 0;
+    box.querySelector('.find-clear').hidden = !typed;
+    document.body.classList.toggle('finding-one', on);
+    document.body.classList.toggle('finding', on);
+    out.hidden = !on;
+    out.textContent = '';
+    if (was !== on) window.scrollTo(0, 0);
+    if (!on) return;
+    if (books === -1) say('Iskanje zdaj ne deluje. Vsi popusti so v seznamu trgovine.');
+    else if (typed.length < 2) say('Napiši še kakšno črko.');
+    else if (!index) say('Trenutek …');
+    else answer(typed);
+  }
+
+  function allShops(typed) {
+    var b = el('button', 'find-all', 'Poišči v vseh trgovinah');
+    b.type = 'button';
+    b.addEventListener('click', function () {
+      next = typed;
+      host.showList();
+    });
+    out.appendChild(b);
+  }
+
   function open() {
+    if (host.one) return ready();
     if (on) return;
     on = true;
     document.body.classList.add('finding');
@@ -268,9 +309,14 @@
     out.hidden = false;
     paint();
     window.scrollTo(0, 0);
+    ready();
+  }
+
+  function ready() {
+    var mine = box;
     loadBooks(function () {
       function rows() {
-        if (on && (!index || Date.now() - askedAt > FRESH_MS)) readDeals();
+        if (mine === box && (on || host.one) && (!index || Date.now() - askedAt > FRESH_MS)) readDeals();
       }
       if (books !== 2) return paint();
       rows.failed = function () {
@@ -307,12 +353,12 @@
       document.head.appendChild(style);
     }
     if (box && box.parentNode) return;
-    box = el('div', 'find');
+    box = el('div', h.one ? 'find find-one' : 'find');
     box.id = 'find';
     input = document.createElement('input');
     input.type = 'search';
-    input.placeholder = 'Poišči živilo';
-    input.setAttribute('aria-label', 'Poišči živilo');
+    input.placeholder = h.one ? 'Poišči v ' + h.where : 'Poišči živilo';
+    input.setAttribute('aria-label', input.placeholder);
     ['autocomplete', 'autocorrect', 'autocapitalize'].forEach(function (a) { input.setAttribute(a, 'off'); });
     input.setAttribute('spellcheck', 'false');
     input.setAttribute('enterkeyhint', 'search');
@@ -342,12 +388,17 @@
     box.appendChild(input);
     box.appendChild(clear);
     host.place(box, out);
+    if (!h.one && next) {
+      input.value = next;
+      next = '';
+      open();
+    }
   }
 
   /* Nazaj, or a shop: the field goes empty and the shops are back as they were. */
   function leave() {
     clearTimeout(timer);
-    if (on) document.body.classList.remove('finding');
+    if (on) document.body.classList.remove('finding', 'finding-one');
     on = false;
     turn += 1;
     index = null;
