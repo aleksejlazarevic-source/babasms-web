@@ -76,6 +76,7 @@ export default {
         messages: [{ role: 'user', content: [{ type: 'text', text: ASK }, { type: 'image_url', image_url: { url: `data:${type};base64,${base64(bytes)}` } }] }],
         max_tokens: MAX_TOKENS,
         temperature: 0,
+        chat_template_kwargs: { enable_thinking: false }, // copying needs no thinking; with it 3 of 5 photos ran out of tokens (tested 31 Dec 2026)
         response_format: { type: 'json_schema', json_schema: { name: 'recipe', schema: SCHEMA } },
       });
     } catch (e) {
