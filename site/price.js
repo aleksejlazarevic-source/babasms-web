@@ -157,7 +157,7 @@
 
   function summable(parsed) {
     if (!parsed) return null;
-    if (parsed.nowUnit === '/kg' || parsed.wasUnit === '/kg') return null;
+    if (parsed.nowUnit === '/kg' || parsed.wasUnit === '/kg' || /\bcena za (1 )?kg\b/i.test(parsed.name)) return null;
     if (parsed.cond) return null;
     if (parsed.who === 'voucher') return cents(parsed.till);
     return cents(parsed.now);

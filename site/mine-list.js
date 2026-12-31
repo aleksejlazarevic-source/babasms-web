@@ -1,6 +1,6 @@
 /* Moj seznam. Loaded after the store tiles are drawn, so it does not share the
-   stylesheet download. The stores screen has one button. Opening it shows the
-   ticked lines. Sizes are guesses, 12 Nov 2026, until seen on a phone. */
+   stylesheet download. The bar at the bottom of every screen is drawn here
+   (Trgovine, Kuhinja, Moj seznam). Opening the list shows the ticked lines. Sizes are guesses, 12 Nov 2026, until seen on a phone. */
 (function (root) {
   'use strict';
 
@@ -157,11 +157,6 @@
     }, TRIP_TIMEOUT_MS);
   }
 
-  function clearButton() {
-    var btn = host.$('mine-open');
-    if (btn && btn.parentNode) btn.parentNode.removeChild(btn);
-  }
-
   function clearLines() {
     var mine = host.$('mine');
     if (mine && mine.parentNode) mine.parentNode.removeChild(mine);
@@ -189,52 +184,109 @@
     return node;
   }
 
-  /* On the stores screen, one button. It opens every ticked line that is still on. */
-  function paint() {
-    var btn;
-    var groups;
-    var i;
-    var tot;
+  var GO = {
+    shops: ['Trgovine', 'M4.500 11v8.500h15V11M3 9l2-4.500h14L21 9c0 3-4 3-4.500.5C16 12 12.500 12 12 9.500 11.500 12 8 12 7.500 9.500 7 12 3 12 3 9z'],
+    cook: ['Kuhinja', 'M5 10h14v7a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3zM2 12h3M19 12h3M4 7h16M12 7V4.500'],
+    mine: ['Moj seznam', 'M9 6h11M9 12h11M9 18h11M4.500 6h.01M4.500 12h.01M4.500 18h.01']
+  };
+
+  function sign(d) {
+    var ns = 'http://www.w3.org/2000/svg';
+    var svg = document.createElementNS(ns, 'svg');
+    var path = document.createElementNS(ns, 'path');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('aria-hidden', 'true');
+    path.setAttribute('d', d);
+    svg.appendChild(path);
+    return svg;
+  }
+
+  function makePlaces() {
+    var bar = host.el('nav');
+    bar.id = 'places';
+    bar.setAttribute('aria-label', 'Kam greš');
+    Object.keys(GO).forEach(function (id) {
+      var b = host.el('button');
+      var top = host.el('span', 'place-top');
+      b.type = 'button';
+      b.id = id + '-open';
+      top.appendChild(sign(GO[id][1]));
+      b.appendChild(top);
+      b.appendChild(host.el('span', '', GO[id][0]));
+      bar.appendChild(b);
+    });
+    document.body.appendChild(bar);
+    host.$('shops-open').addEventListener('click', function () { host.goShops(); });
+    host.$('cook-open').addEventListener('click', function () {
+      host.goShops();
+      root.KinDealsCook.open();
+    });
+    host.$('mine-open').addEventListener('click', function () {
+      if (on) return window.scrollTo(0, 0);
+      host.goShops();
+      openMine();
+    });
+    return bar;
+  }
+
+  /* The bar at the bottom: where she is, and one press to the other places. Always there, so nothing moves when she
+     puts the first deal on her list. Kuhinja stands in it only while today's dishes are good (deals.js).
+     The count and the sum are the whole list. A deal with no sum of its own (a price for a kilo) makes it "nad". */
+  function drawPlaces() {
+    var bar = host.$('places');
+    var cook = root.KinDealsCook ? root.KinDealsCook.screen() : '';
+    var here = on ? 'mine' : (cook ? 'cook' : 'shops');
     var count = 0;
     var cents = 0;
     var unsummed = 0;
-    var brand;
-    var words;
-    if (!host) return;
-    on = false;
-    clearButton();
-    if (!host.listOn || host.cur()) return;
-    groups = host.tick().list();
-    for (i = 0; i < groups.length; i++) {
-      if (!openStoreOf(groups[i])) continue;
-      tot = host.tick().total(groups[i].storeId);
+    var mine, top, text;
+    if (!host.listOn) return;
+    if (!bar) bar = makePlaces();
+    host.tick().list().forEach(function (group) {
+      var tot;
+      if (!openStoreOf(group) && !(host.cur() && host.cur().id === group.storeId)) return;
+      tot = host.tick().total(group.storeId);
       count += tot.count;
       cents += tot.cents;
       unsummed += tot.unsummed;
+    });
+    Object.keys(GO).forEach(function (id) {
+      if (id === here) host.$(id + '-open').setAttribute('aria-current', 'page');
+      else host.$(id + '-open').removeAttribute('aria-current');
+    });
+    host.$('cook-open').hidden = !host.kitchen();
+    mine = host.$('mine-open');
+    top = mine.firstChild;
+    top.textContent = '';
+    if (!count) {
+      top.appendChild(sign(GO.mine[1]));
+      mine.removeAttribute('aria-label');
+    } else {
+      text = unsummed < count ? (unsummed ? 'nad ' : '') + root.KinDealsPrice.euroCents(cents) : '';
+      top.appendChild(host.el('span', 'count', String(count)));
+      if (text) top.appendChild(host.el('span', 'place-sum', text));
+      mine.setAttribute('aria-label', 'Moj seznam: ' + count + (text ? ' · Skupaj ' + text : '') + (unsummed ? ' · ' + unsummed + ' brez seštevka' : ''));
     }
-    if (!count) return;
-    btn = host.el('button', 'shop');
-    btn.type = 'button';
-    btn.id = 'mine-open';
-    brand = host.el('span', 'shop-brand');
-    brand.appendChild(listMark());
-    words = host.el('span', 'mine-words');
-    words.appendChild(host.el('span', '', 'Moj seznam'));
-    /* The total only when every line is in it. Half a total would be a wrong one. */
-    if (!unsummed) words.appendChild(host.el('span', 'mine-now', 'Skupaj ' + root.KinDealsPrice.euroCents(cents)));
-    brand.appendChild(words);
-    btn.appendChild(brand);
-    btn.appendChild(host.el('span', 'count', String(count)));
-    btn.addEventListener('click', openMine);
-    host.$('list').parentNode.insertBefore(btn, host.$('list'));
+    bar.hidden = cook === 'people'; /* one question, one answer: that screen has Nazaj */
+    document.body.classList.toggle('has-places', !bar.hidden);
+  }
+
+  /* Whatever goes wrong in the bar, the deals above it stay. */
+  function places() {
+    try { drawPlaces(); } catch (err) {}
+  }
+
+  /* The stores screen, or a store: the list is put away. */
+  function paint() {
+    if (!host) return;
+    on = false;
+    places();
   }
 
   function openMine() {
     if (host.leaveSearch) host.leaveSearch();
     on = true;
     host.setCur(null);
-    clearButton();
-    if (host.listOn) host.clearSum();
     host.$('list').hidden = true;
     host.$('text').hidden = true;
     host.$('text').textContent = '';
@@ -243,11 +295,10 @@
     host.$('store').appendChild(listMark());
     host.$('store').appendChild(host.el('span', '', 'Moj seznam'));
     host.$('store').hidden = false;
-    paintLines();
-    if (on) {
-      window.scrollTo(0, 0);
-      loadTrip();
-    }
+    paintLines(true);
+    places();
+    window.scrollTo(0, 0);
+    if (host.$('mine').querySelector('.pick')) loadTrip();
   }
 
   function isWrap(node) {
@@ -283,10 +334,14 @@
     }
     mine = host.$('mine');
     if (!mine || !mine.querySelector('.pick')) host.showList();
-    else refreshTrip();
+    else {
+      places();
+      refreshTrip();
+    }
   }
 
-  function paintLines() {
+  /* opening: she has just pressed Moj seznam. An empty list says so. */
+  function paintLines(opening) {
     var groups;
     var mine;
     var i;
@@ -298,10 +353,10 @@
     var logo;
     var tot;
     var kept;
+    var empty = opening === true || !!(host.$('mine') && host.$('mine').querySelector('.mine-empty'));
     clearLines();
     if (!host.listOn || host.cur()) return;
     groups = host.tick().list();
-    if (!groups.length) return;
     mine = host.el('div');
     mine.id = 'mine';
     kept = 0;
@@ -329,13 +384,15 @@
       kept = kept + 1;
     }
     /* Nothing left on the list: back to the stores. No empty sum, no empty rows. */
-    if (!kept) {
+    if (!kept && !empty) {
       if (on && host.showList) host.showList();
       return;
     }
+    if (!kept) mine.appendChild(host.el('p', 'mine-empty', 'Seznam je prazen. Izdelek dodaš s plusom.'));
     host.$('list').parentNode.insertBefore(mine, host.$('trip-fallback') || host.$('list'));
-    if (host.afterMine) host.afterMine();
+    if (kept && host.afterMine) host.afterMine();
     refreshTrip();
+    if (on) places();
   }
 
   function glueMeasure(text) {
@@ -414,6 +471,7 @@
       var pressed = host.tick().toggle(store.id, line, cents, until);
       if (found) {
         row.setAttribute('aria-pressed', pressed ? 'true' : 'false');
+        places();
         if (found.done) found.done(line, pressed);
         return;
       }
@@ -436,12 +494,12 @@
     ready: false,
     use: function (h) { host = h; api.ready = true; },
     paint: paint,
+    places: places,
     leave: function () {
       on = false;
       tripLoadGen += 1;
       clearTripTimer();
       clearTripFallback();
-      if (host) clearButton();
       try {
         if (root.KinDealsTrip && typeof root.KinDealsTrip.unmount === 'function') {
           root.KinDealsTrip.unmount();
