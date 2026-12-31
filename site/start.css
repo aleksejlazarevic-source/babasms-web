@@ -1,0 +1,496 @@
+/* The start page (page/index.html): what KinDeals is, and how the icon gets on the home screen.
+   Aleksej chose this look on 29 and 30 Dec 2026, his button is number 5. Pictures and fonts: start/SOURCES.txt. */
+@font-face{font-family:Lexend;src:url(fonts/lexend-latin-ext-wght-normal.woff2) format("woff2");font-weight:100 900;font-display:swap;
+  unicode-range:U+100-2BA,U+1E00-1E9F,U+1EF2-1EFF,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:Lexend;src:url(fonts/lexend-latin-wght-normal.woff2) format("woff2");font-weight:100 900;font-display:swap;
+  unicode-range:U+0-FF,U+131,U+152-153,U+2BB-2BC,U+2C6,U+2DA,U+2DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215}
+
+:root{
+  --ink:#0F172A;            /* (brief) */
+  --ink-2:#334155;          /* 10.4:1 on white, 9.1:1 on --ground (computed) */
+  --ground:#EDF1F6;         /* (guess) very light cool grey */
+  --line:#64748B;           /* button outlines, 4.8:1 on white (computed) */
+  --blue:#1743BD;           /* 8.2:1 with white (computed); main action only */
+  --t-body:22px;            /* (FACTS: at least 22) */
+  --t-step:26px;            /* (guess) biggest size where every step fits two lines at 390 */
+  --t-head:36px;            /* (guess) */
+  --ease:cubic-bezier(.32,.72,0,1); /* (guess) close to the iOS sheet curve */
+  --move:.6s;               /* (guess) */
+}
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%;background:#fff}
+body{font:400 var(--t-body)/1.35 Lexend,system-ui,sans-serif;color:var(--ink);-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+strong{font-weight:700}
+@media (min-width:360px){strong{white-space:nowrap}}
+h1,h2{font-weight:700;text-wrap:balance;outline:0}
+h1{font-size:var(--t-head);line-height:1.15;letter-spacing:-.02em}
+h2{font-size:var(--t-step);line-height:1.25;letter-spacing:-.01em}
+
+/* ---------- page frame: words, phone, buttons ---------- */
+main{--act:162px}
+main[data-view=demo]{--act:160px}
+main[data-view=koncano]{--act:0px}
+.first{height:calc(100vh - var(--act));height:calc(100svh - var(--act));min-height:440px;display:flex;flex-direction:column} /* 440 (guess) for very short phones */
+.words{padding:16px 16px 16px}
+.stage{flex:1;min-height:0;position:relative;overflow:hidden;background:var(--ground)}
+.act{position:sticky;bottom:0;z-index:5;min-height:var(--act);padding:16px 16px 8px;background:#fff}
+main[data-view=koncano] .act{display:none}
+
+.brand{display:flex;align-items:center;gap:8px;font-size:var(--t-step);font-weight:700;letter-spacing:-.01em;line-height:40px}
+.brand img{width:40px;height:40px;border-radius:9px}
+.brand+h1{margin-top:8px}
+.sub{color:var(--ink-2)}
+.lead{text-wrap:balance}
+.sub span{white-space:nowrap}
+.facts{letter-spacing:-.025em} /* (tested 2026-12-29) keeps it on one line at 390 */
+h1+.sub,h1+.lead{margin-top:8px}
+.lead{font-weight:500}
+.lead+.sub{margin-top:8px}
+
+.go{display:flex;align-items:center;justify-content:center;width:100%;height:64px;border-radius:16px;background:var(--blue);color:#fff;font-weight:600}
+.go:active{background:#0F3193}
+.go+p{margin-top:8px;text-align:center;line-height:1.3;color:var(--ink-2)}
+.key{display:flex;align-items:center;justify-content:center;gap:8px;min-height:56px;padding:0 8px;border-radius:16px;border:2px solid var(--line);background:#fff;font-weight:500;white-space:nowrap}
+.key:active{background:var(--ground)}
+:focus-visible{outline:4px solid var(--ink);outline-offset:4px}
+h1:focus-visible,h2:focus-visible{outline:0}
+
+.nav{display:flex;align-items:center;justify-content:space-between;height:48px;margin-bottom:16px}
+.nav .key{min-height:48px;padding:0 16px 0 8px;gap:4px}
+.nav svg{width:24px;height:24px}
+.count{color:var(--ink-2)}
+.sentence{min-height:2.5em}
+.keys{display:grid;grid-template-columns:auto 1fr auto;gap:8px;margin-bottom:8px}
+main[data-view=demo] .act{padding-bottom:16px}
+
+@media (max-width:389px){.keys{gap:4px;grid-template-columns:1fr 1.2fr 1.15fr}.keys .key{padding:0;letter-spacing:-.03em}}
+@media (max-width:349px){.keys{grid-template-columns:1fr 1fr}#stop{grid-column:1/-1;order:-1}main .stores{grid-template-columns:1fr}} /* 349 (guess) */
+
+/* ---------- landing: what is in it ---------- */
+.below{padding:48px 16px 32px}
+.stores{list-style:none;display:grid;grid-template-columns:1fr 1fr;gap:24px 16px;margin:24px 0}
+.stores li{display:flex;align-items:center;gap:16px;font-weight:500}
+.stores img{width:48px;height:48px;object-fit:contain}
+
+/* ---------- your turn ---------- */
+.list{list-style:none;counter-reset:n;margin-top:16px;display:grid;gap:8px}
+.list li{counter-increment:n;display:grid;grid-template-columns:32px 1fr;line-height:1.3}
+.list li::before{content:counter(n);font-weight:700}
+.turn{display:none}
+.turn .key{width:100%}
+.turn .key+.key{margin-top:8px}
+.here{font-weight:700;font-size:var(--t-step);line-height:1.25}
+.real-hand{position:absolute;width:88px;margin:-30px 0 0 -2px;transform-origin:2px 30px;pointer-events:none} /* turns around the fingertip */
+
+@media (max-width:899px){
+  main[data-view=turn] .stage,main[data-view=turn] .act{display:none}
+  main[data-view=turn] .first{height:auto;min-height:100vh;min-height:100svh;position:relative} /* a small phone scrolls: nothing ever lies on a button */
+  main[data-view=turn] .turn{display:flex;flex-direction:column}
+  .turn{padding:8px 16px 0;flex:1;position:relative}
+  /* the arrow stands above Safari's own three lines: 29 % of the width (measured on step1-bar.png) */
+  .foot{position:relative;margin-top:auto;padding:16px 0 8px calc(29vw + 40px);min-height:112px}
+  .foot .key{width:auto;min-height:48px;padding:0;margin-top:0}
+  .help{padding:16px 0}
+  /* short phones: no room to point at the bar, the words are enough. 663 (tested 31 Dec 2026): with the arrow the screen is 664 high */
+  @media (max-height:663px){.foot{padding:0;min-height:0;margin-top:0}.foot .key{width:100%}.foot .here,.foot .arrow{display:none}}
+  @media (max-width:389px) and (max-height:698px){:lang(en) .foot{padding:0;min-height:0;margin-top:0}:lang(en) .foot .key{width:100%}:lang(en) .foot .here,:lang(en) .foot .arrow{display:none}} /* English is one line longer there: 699 high (tested 31 Dec 2026) */
+  @media (max-height:599px){.top-hand{display:none}} /* (guess) */
+  main[data-view=turn][data-os=android] .words,main[data-view=turn][data-os=android] .t-turn{display:flex;flex-direction:column;flex:1}
+  main[data-os=android] .t-turn h2{margin-top:auto}
+  main[data-os=android] .turn{flex:none;padding-bottom:16px}
+  /* Chrome's own three dots stand just above the page, about 30 px from the right edge (guess) */
+  .top-hand .here{position:absolute;right:16px;top:112px;text-align:right}
+}
+
+/* ---------- the phone ---------- */
+.phone{position:absolute;left:50%;top:0;width:358px;height:724px;margin-left:-179px;transform-origin:50% 0;
+  transition:transform var(--move) var(--ease);
+  border-radius:56px;background:#0B1120;box-shadow:inset 0 0 0 2px #475569,0 16px 32px rgba(15,23,42,.16)}
+.phone::before,.phone::after{content:"";position:absolute;width:3px;background:#475569;border-radius:2px}
+.phone::before{left:-3px;top:150px;height:56px;box-shadow:0 72px 0 #475569}
+.phone::after{right:-3px;top:176px;height:88px}
+.screen{position:absolute;inset:12px;border-radius:44px;overflow:hidden;background:#fff;font-size:16px;line-height:20px;isolation:isolate}
+.layer{position:absolute;inset:0;background:#fff}
+
+.status{position:absolute;inset:0 0 auto;height:36px;z-index:20;display:flex;justify-content:space-between;align-items:center;padding:4px 24px 0;font-weight:600}
+.status i{position:absolute;left:50%;top:8px;width:88px;height:24px;margin-left:-44px;border-radius:12px;background:#0B1120}
+.status svg{width:28px;height:14px}
+[data-os=android] .status i{width:16px;height:16px;margin-left:-8px;top:12px}
+
+.app>img{position:absolute;left:0;top:36px;width:334px;height:auto}
+/* The bar and the dates are the real app screen. The rows are set again in the app's own sizes,
+   because the picture also holds prices that are not on the list in FACTS.md. */
+.deals .top{position:absolute;left:0;top:36px;width:334px;height:113px;overflow:hidden}
+.deals .top img{width:334px;display:block}
+.dl{position:absolute;left:0;right:0;top:149px;bottom:0;padding:4px 16px;background:#fff;overflow:hidden}
+.dl h3{font-size:19px;line-height:24px;font-weight:700;margin:10px 0 6px}
+.dl .d{position:relative;padding:0 0 9px 40px;margin-bottom:9px;border-bottom:1px solid #DDE3EB}
+.dl .d:has(+h3){margin-bottom:0}
+.dl p{font-size:19px;line-height:27px}
+.dl .pr{display:flex;align-items:baseline}
+.dl b{font-size:22px;font-weight:700;white-space:nowrap}
+.dl s{font-size:17px;color:#475569;margin-left:9px;white-space:nowrap}
+.dl em{font-style:normal;font-size:16px;font-weight:500;color:#1746B8;margin-left:auto;white-space:nowrap}
+.plus{position:absolute;left:0;top:0;width:28px;height:28px;border:1px solid #A8A79C;border-radius:50%;background:#F5F3EC;text-align:center;line-height:25px;font-size:18px}
+.tap{position:absolute}
+.deals{background:#FFF5C2;transform:translateX(100%);transition:transform .4s var(--ease)}
+
+/* the KinDeals page as it looks inside the browser */
+.site{padding:56px 16px 0}
+[data-os=android] .site{padding-top:112px}
+.site .b{display:flex;gap:8px;align-items:center;font-size:18px;font-weight:700;line-height:28px}
+.site .b img{width:28px;height:28px;border-radius:6px}
+.site .h{font-size:26px;line-height:30px;font-weight:700;letter-spacing:-.02em;margin-top:12px}
+.site .p{position:absolute;left:0;right:0;top:190px;bottom:0;background:var(--ground)}
+[data-os=android] .site .p{top:246px}
+.site .p i{display:flex;align-items:center;gap:14px;height:68px;margin:16px 16px 0;padding:0 16px;border-radius:18px;background:#fff}
+.site .p i+i{margin-top:12px}
+.site .p i::before{content:"";width:38px;height:38px;border-radius:8px;background:#DCE3EC}
+.site .p i::after{content:"";width:88px;height:10px;border-radius:5px;background:#DCE3EC}
+
+.glass{background:#fff;box-shadow:0 0 0 1px #D5DCE6,0 4px 16px rgba(15,23,42,.14)}
+.bar{position:absolute;left:12px;right:12px;bottom:20px;display:grid;grid-template-columns:44px 1fr 44px;gap:6px}
+.bar>div{height:44px;border-radius:22px;display:flex;align-items:center;justify-content:center}
+.bar svg,.menu svg,.sheet svg,.card svg,.chrome svg{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.bar .url{justify-content:space-between;padding:0 10px 0 4px;letter-spacing:-.045em}
+.bar .url svg:last-child{width:18px;height:18px}
+.ln{width:36px;height:36px;border-radius:18px;display:grid;place-items:center;flex:none}
+
+.menu{position:absolute;left:56px;width:250px;bottom:76px;border-radius:28px;padding:8px;z-index:6;opacity:0;transform:translateY(12px) scale(.96);transform-origin:20% 100%;transition:opacity .2s,transform .3s var(--ease);visibility:hidden}
+.menu .r{display:flex;align-items:center;gap:12px;height:48px;padding:0 12px;border-radius:20px;color:var(--ink)}
+
+.sheet,.card{position:absolute;left:0;right:0;top:44px;height:680px;border-radius:36px 36px 0 0;background:#fff;z-index:8;transform:translateY(680px);transition:transform .55s var(--ease);overflow:hidden;box-shadow:0 0 0 1px #D5DCE6,0 -4px 24px rgba(15,23,42,.14)}
+.in{position:absolute;inset:0;transform:translateY(-40px);transition:transform .55s var(--ease)}
+.who{display:flex;gap:12px;align-items:center;padding:52px 20px 12px}
+.who img{width:52px;height:52px;border-radius:12px}
+.who b{display:block;font-weight:600;font-size:18px;line-height:24px}
+.who span,.card .who span{color:var(--ink-2)}
+.tiles{display:flex;gap:16px;padding:12px 20px;border:solid #DDE3EB;border-width:1px 0;margin:0}
+.tiles i{width:54px;height:54px;border-radius:14px;flex:none;background:#CBD5E1}
+.circles{display:grid;grid-template-columns:repeat(4,1fr);padding:12px 8px 0;text-align:center;line-height:18px;letter-spacing:-.03em;height:146px}
+.circles span{display:grid;place-items:center;width:56px;height:56px;border-radius:50%;background:#E9ECF1;margin:0 auto 8px}
+.rows{margin:0 12px 12px;border-radius:24px;background:#F1F3F6;padding:0 4px}
+.rows .r{display:flex;align-items:center;gap:12px;height:60px;padding:0 12px}
+.rows .r+.r{border-top:1px solid #DDE3EB}
+.rows .r[data-t]{border-top-color:transparent}
+.rows .r[data-t]{border-radius:20px}
+.rows .on{box-shadow:inset 0 0 0 3px var(--ink)}
+.bone{height:10px;border-radius:5px;background:#CBD5E1}
+.dot{width:24px;height:24px;border-radius:7px;background:#CBD5E1;flex:none}
+.less{display:none}
+.x{position:absolute;top:16px;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:#E9ECF1;z-index:2}
+.sheet .x{right:16px;opacity:0;transition:opacity .2s}
+.card{z-index:9;background:#F1F3F6}
+.card .x{left:16px}
+.card .ok{left:auto;right:16px;background:#0A6CFF;color:#fff}
+.card .ok svg{stroke-width:3}
+.card .who{margin:80px 16px 0;padding:16px;border-radius:24px;background:#fff}
+.card .who img{width:60px;height:60px;border-radius:14px}
+
+/* Android browser */
+.chrome{position:absolute;left:0;right:0;top:36px;height:60px;background:#fff;display:none;align-items:center;gap:4px;padding:0 6px 0 14px}
+[data-os=android] .chrome{display:flex}
+[data-os=android] .bar{display:none}
+.chrome p{flex:1;height:44px;border-radius:22px;background:var(--ground);padding:0 16px;line-height:44px}
+.chrome .d{width:44px;height:44px;border-radius:50%;display:grid;place-items:center}
+.chrome .d svg{fill:currentColor;stroke:none}
+.amenu{position:absolute;right:8px;top:44px;width:260px;border-radius:20px;padding:8px;z-index:6;visibility:hidden;opacity:0;transform:translateY(-8px);transition:opacity .2s,transform .3s var(--ease)}
+.amenu .r{display:flex;align-items:center;gap:14px;height:48px;padding:0 12px;border-radius:14px}
+
+/* home screen */
+.home{background:#CBD7E6;z-index:12;opacity:0;visibility:hidden;transition:opacity .25s,visibility 0s .25s}
+.grid{position:absolute;left:12px;right:12px;top:60px;display:grid;grid-template-columns:repeat(4,1fr);row-gap:20px;justify-items:center}
+.grid i,.dock i{width:60px;height:60px;border-radius:15px;background:#E6EDF5}
+.ic{width:60px;height:60px;border-radius:15px}
+.ic img{width:60px;height:60px;border-radius:15px;display:block}
+.cell{height:86px;text-align:center;font-weight:500;letter-spacing:-.02em}
+.cell p{margin-top:6px;white-space:nowrap}
+.dock{position:absolute;left:12px;right:12px;bottom:14px;height:88px;border-radius:32px;background:#DBE4EF;display:flex;align-items:center;justify-content:space-around;padding:0 4px}
+
+/* which layer is up */
+[data-scene=stores] .site,[data-scene=deals] .site,[data-scene=stores] .menu,[data-scene=deals] .menu{visibility:hidden}
+.app{visibility:hidden}
+[data-scene=stores] .app,[data-scene=deals] .app{visibility:visible;z-index:13}
+[data-scene=deals] .deals{transform:none}
+[data-scene=menu] .menu{visibility:visible;opacity:1;transform:none}
+[data-os=android] .menu{display:none}
+[data-scene=amenu] .amenu{visibility:visible;opacity:1;transform:none}
+[data-scene=sheet] .sheet{transform:translateY(336px)}
+:is([data-scene=full],[data-scene=scrolled],[data-scene=card]) .sheet{transform:none}
+[data-scene=full] .in{transform:none}
+:is([data-scene=scrolled],[data-scene=card]) .in{transform:translateY(-200px);transition-duration:1s} /* 200 = SCROLL in the script */
+:is([data-scene=full]) .sheet .x{opacity:1}
+:is([data-scene=full],[data-scene=scrolled],[data-scene=card]) :is(.more){display:none}
+:is([data-scene=full],[data-scene=scrolled],[data-scene=card]) :is(.less){display:block}
+[data-scene=card] .card{transform:none}
+[data-scene=home] .home{opacity:1;visibility:visible;transition:opacity .25s}
+
+/* where to press */
+[data-t]{transition:box-shadow .2s,background-color .15s}
+.on{box-shadow:0 0 0 3px var(--ink)}
+.press{background-color:rgba(15,23,42,.14)}
+.ok.press{background-color:#0A4FC0}
+.hand{position:absolute;left:0;top:0;width:84px;margin:-29px 0 0 -2px;transform-origin:2px 29px;z-index:30;pointer-events:none;opacity:0;transition:transform .7s var(--ease),opacity .2s;filter:drop-shadow(0 4px 6px rgba(15,23,42,.28))}
+.hand.show{opacity:1}
+
+/* ---------- wide screens ---------- */
+@media (min-width:900px){
+  :root{--t-head:60px;--t-step:36px}
+  .brand{font-size:26px}
+  main,main[data-view]{--act:0px;display:grid;min-height:100vh;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto auto auto minmax(0,1fr)}
+  .first{display:contents}
+  .words,.act,.below{grid-column:1;width:100%;max-width:560px;justify-self:end;padding:0 48px 0 32px;box-sizing:border-box}
+  .words{grid-row:2}
+  .act{grid-row:3;position:static;margin-top:32px;padding-bottom:0!important}
+  .below{grid-row:4;margin-top:48px}
+  .stage{grid-column:2;grid-row:1/-1;position:sticky;top:0;height:100vh}
+  .brand{line-height:48px}.brand img{width:48px;height:48px;border-radius:11px}
+  .brand+h1{margin-top:24px}h1+.sub{margin-top:16px}
+  .go+p{text-align:left;margin-top:16px}
+  .nav{margin-bottom:32px}
+  .nav .key{margin-left:0}
+  .stores{grid-template-columns:repeat(3,auto);gap:16px;margin:16px 0 0}
+  .stores li{gap:8px}.stores img{width:40px;height:40px}
+  .below h2{font-size:var(--t-body);font-weight:500}
+  .turn,.top-hand{display:none}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+@font-face{font-family:"Nunito";src:url(start/nunito-latin-ext.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+100-2BA,U+1E00-1E9F,U+1EF2-1EFF,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Nunito";src:url(start/nunito-latin.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+0-FF,U+131,U+152-153,U+2BB-2BC,U+2C6,U+2DA,U+2DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215}
+@font-face{font-family:"Inter";src:url(start/inter-latin-ext.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+100-2BA,U+1E00-1E9F,U+1EF2-1EFF,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Inter";src:url(start/inter-latin.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+0-FF,U+131,U+152-153,U+2BB-2BC,U+2C6,U+2DA,U+2DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215}
+/* shared by version 1 and 2: what was wrong in C, fixed the same way in both */
+main{position:relative;background:var(--world);--act:150px;isolation:isolate}
+main[data-view=demo]{--act:148px}
+.world{position:absolute;inset:0 0 auto;height:100vh;height:100svh;z-index:-1;overflow:hidden;pointer-events:none}
+.world svg,.world canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.stage{background:none}
+.act{background:none}
+.sub,.count,.go+p{color:var(--soft)}
+.brand{font-size:var(--t-body)}
+.words{padding:16px 16px 8px}
+.brand+h1{margin-top:16px}
+
+/* one strong button, everything else quiet */
+.keys{grid-template-columns:1fr 1fr 1fr;gap:0;margin-bottom:8px}
+.keys .key{border:0;background:none;border-radius:0;min-height:48px;padding:0;font-weight:600;color:var(--ink);letter-spacing:0}
+.keys .key:active,.nav .key:active{background:none;opacity:.6}
+.nav{margin-bottom:8px}
+.nav .key{border:0;background:none;padding:0 16px 0 0;font-weight:600;color:var(--ink)}
+.nav .key svg{margin-left:-4px}
+.seg{display:flex;gap:8px;margin-bottom:16px}
+.seg i{flex:1;height:6px;border-radius:3px;background:var(--seg)}
+.seg i.is{background:var(--ink)}
+.sentence{min-height:2.4em}
+.turn .key{border:0;background:none;color:var(--ink);font-weight:600;text-decoration:underline;text-underline-offset:6px;text-decoration-thickness:2px}
+.turn .go{margin-top:8px}
+.turn .key{margin-top:8px}
+.list{gap:16px;margin-top:16px}
+.here{color:var(--ink)}
+.help{color:var(--ink)}.words .help{font-weight:800;margin-bottom:24px;padding:0}
+
+/* a phone that looks made of something */
+.phone{background:#0A0A0B;box-shadow:inset 0 0 0 2px var(--rim-in),0 0 0 3px var(--rim),0 0 0 4px var(--rim-out),var(--cast)}
+.phone::before,.phone::after{background:var(--rim)}
+.phone::before{left:-6px}.phone::after{right:-6px}
+.screen{font-family:-apple-system,Inter,system-ui,sans-serif;letter-spacing:-.01em;color:#0F172A}
+.app,.site{font-family:Lexend,sans-serif;letter-spacing:0}
+.on{box-shadow:0 0 0 4px var(--ring)}
+.rows .on{box-shadow:inset 0 0 0 4px var(--ring)}
+
+/* the real page behind Safari, not grey bars */
+.site .p i{font-style:normal;font-family:Lexend,sans-serif;font-size:20px;font-weight:500}
+.site .p i::before,.site .p i::after{content:none}
+.site .p i img{width:40px;height:40px;object-fit:contain}
+.site .p{background:#fff}
+.site .p i{border:1px solid #DDE3EB}
+/* the share sheet with real signs */
+.tiles i{display:grid;place-items:center;color:#fff}
+.tiles svg,.grid svg,.dock svg{width:32px;height:32px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+/* a home screen somebody uses */
+.home{background:var(--paper)}
+.grid i,.dock i{display:grid;place-items:center;color:#fff}
+.dock{background:rgba(255,255,255,.4)}
+.cell p{font-weight:600;color:var(--paper-ink)}
+[data-scene=home] .status{color:var(--paper-ink)}
+@media (min-width:900px){
+  main,main[data-view]{--act:0px}
+  .world{height:100%}
+  .brand{font-size:26px}.brand+h1{margin-top:24px}
+  .words{padding:0 48px 0 32px}
+}
+/* round 2 */
+.screen{font-family:Inter,-apple-system,system-ui,sans-serif}
+.bar .url{letter-spacing:-.03em;padding:0 8px 0 2px}
+.facts{letter-spacing:0}
+/* quiet, but clearly buttons: one filled strip with three parts, and a filled Nazaj */
+.keys{background:var(--fill);border-radius:var(--r);overflow:hidden}
+.keys .key+.key{border-left:2px solid var(--cut)}
+.keys .key:active{background:var(--cut);opacity:1}
+.nav .key{background:var(--fill);border-radius:var(--r);padding:0 16px 0 12px}
+.nav{margin-bottom:16px}
+main[data-view=demo] .nav{margin-bottom:12px}
+.cell p{font-size:19px}
+main[data-view=koncano] .lead+.sub{margin-top:0}
+@media (min-width:900px){.act .keys{max-width:440px}}
+.bar{grid-template-columns:40px 1fr 40px;gap:4px}
+.bar>div{border-radius:22px}
+/* VERSION 1: morning light. One low sun from the left through a window; the phone stands in it. */
+:root{--ink:#2A1A0C;--soft:#3F2A12;--world:#F7D791;--go:#1B4638;--seg:#D9AE5C;--ring:#1B4638;
+ --t-head:42px;--t-step:30px;
+ --rim:#C9B08A;--rim-in:#3A2E20;--rim-out:#8E7348;--cast:24px 40px 56px rgba(110,62,8,.42),8px 12px 16px rgba(110,62,8,.28);
+ --paper:linear-gradient(168deg,#FBE3B4 0,#F3BE7C 46%,#D98E5B 100%);--paper-ink:#2A1A0C}
+body{font-family:Nunito,system-ui,sans-serif;font-weight:600}
+h1,h2,.brand{font-weight:900}
+strong{font-weight:900}
+h1{line-height:1.05;letter-spacing:-.025em}
+h2{line-height:1.2;letter-spacing:-.015em}
+.go{background:var(--go);border-radius:32px;font-weight:800;font-size:24px;box-shadow:0 8px 16px rgba(110,62,8,.28)}
+.go:active{background:#123328}
+.act{padding-top:8px}
+main[data-view=pristanek] .stage{-webkit-mask-image:linear-gradient(#000 calc(100% - 48px),transparent);mask-image:linear-gradient(#000 calc(100% - 48px),transparent)}
+main[data-view=demo] .stage{-webkit-mask-image:linear-gradient(transparent,#000 48px);mask-image:linear-gradient(transparent,#000 48px)}
+.list li::before{font-weight:900}
+main[data-view=pristanek] .act{background:linear-gradient(transparent,#F2C878 24px)}
+@media (min-width:900px){:root{--t-head:72px;--t-step:44px}main .act{background:none!important}.go{max-width:420px}main .stage{-webkit-mask-image:none!important;mask-image:none!important}}
+/* round 2 */
+:root{--t-step:28px;--fill:#FFF1CC;--cut:#EBCB8A;--r:24px;
+ --paper:radial-gradient(120% 46% at 12% 108%,#9A5236 0 62%,transparent 62.4%),radial-gradient(130% 50% at 96% 104%,#BF7345 0 64%,transparent 64.4%),linear-gradient(168deg,#FCE6B8 0,#F5C88A 60%,#EBA56A 100%)}
+/* the table under the window: the phone stands behind its edge */
+main[data-view=pristanek] .stage,main[data-view=demo] .stage{-webkit-mask-image:none;mask-image:none}
+main[data-view=demo] .stage{-webkit-mask-image:linear-gradient(transparent,#000 40px);mask-image:linear-gradient(transparent,#000 40px)}
+main[data-view=pristanek] .act,main[data-view=demo] .act{background:linear-gradient(#FFF9EA,#FCEBC6);padding:16px 16px 12px;box-shadow:0 -1px 0 #FFFDF6,0 -10px 24px rgba(110,62,8,.26)}
+main{--act:164px}main[data-view=demo]{--act:148px}
+main[data-view=demo] .keys{background:#F6E0B0}
+@media (min-width:900px){main .act{box-shadow:none!important;padding:0 48px 0 32px!important}.keys{background:var(--fill)!important}}
+.nav .key{background:#FFFCF3;box-shadow:0 2px 8px rgba(110,62,8,.24)}
+@media (min-width:900px){:root{--t-head:72px;--t-step:44px}}
+/* VERSION 1, second round (29 Dec 2026): new hand, new phone background, and the other ugly spots */
+:root{--sil:#E9DCC3}
+/* phone: clean light metal, thin black edge, buttons in the same metal */
+.phone{background:#050505;box-shadow:inset 0 0 0 1px #000,0 0 0 2px #B79E77,0 0 0 4px #E8D8B8,0 0 0 5px #9C835B,24px 40px 56px rgba(110,62,8,.36),8px 12px 16px rgba(110,62,8,.22)}
+.phone::before,.phone::after{background:#B79E77;box-shadow:none;width:4px}
+.phone::before{left:-8px;top:150px;height:56px;box-shadow:0 72px 0 #B79E77}
+.phone::after{right:-8px}
+.status i{background:#000}
+/* the phone is cut by the page, not blurred away */
+main[data-view=demo] .stage{-webkit-mask-image:none;mask-image:none}
+main[data-view=demo] .stage::before{content:"";position:absolute;left:0;right:0;top:0;height:28px;z-index:3;background:linear-gradient(rgba(110,62,8,.22),transparent)}
+main[data-view=demo] .words{position:relative;z-index:4;background:linear-gradient(#FFF9EA,#FDF0D0);box-shadow:0 1px 0 #FFFDF6,0 8px 20px rgba(110,62,8,.2);padding-bottom:16px}
+main[data-view=demo] .nav .key{background:#F6E0B0;box-shadow:none}
+/* the six shops end just above Safari's bar */
+.site .p i{height:58px;margin-top:8px!important;border-radius:16px}
+.site .p{top:228px;padding-top:0}.site .p i:first-child{margin-top:0!important}
+[data-os=android] .site .p{top:256px}
+/* pressing: the button itself reacts */
+[data-t]{transition:box-shadow .2s,background-color .15s,transform .22s var(--ease)}
+.on{box-shadow:0 0 0 3px var(--ring)}
+.press{transform:scale(.955);background-color:rgba(27,70,56,.18)}
+.ok.press{background-color:#0A4FC0}
+/* hands. The fingertip is at the corner 0,0 */
+.hand{width:auto;height:auto;margin:0;filter:none;transition:transform .7s var(--ease),opacity .2s}
+.hand img{position:absolute;max-width:none}
+.hand .drawn{left:-60px;top:-10px;width:150px;height:430px}
+.hand .drawn{filter:drop-shadow(4px 8px 6px rgba(50,26,4,.22))}
+/* backgrounds */
+main:not([data-view=pristanek]) .home{background:#CBD7E6 url(start/sea.webp) 50% 60%/cover}
+.dock{background:rgba(255,250,240,.5)}
+.home{--paper-ink:#1F160C}
+.grid{top:64px;row-gap:16px}
+.grid i,.dock i{font-style:normal;overflow:hidden;border-radius:15px;box-shadow:0 2px 5px rgba(60,34,6,.22)}
+.grid i svg,.dock i svg{width:60px;height:60px;stroke:none}
+.ic{border-radius:15px;box-shadow:0 2px 5px rgba(60,34,6,.22)}.ic.on{box-shadow:0 0 0 4px var(--ring)}
+.cell p{margin-top:5px;line-height:24px}
+.app1{height:89px;text-align:center}
+/* share sheet signs */
+.tiles i{overflow:hidden}.tiles i svg{width:54px;height:54px;stroke:none}
+/* "now you" page: one clear arrow instead of the old hand */
+.arrow{position:absolute;pointer-events:none;fill:none;stroke:var(--go);stroke-width:7;stroke-linecap:round;stroke-linejoin:round;width:56px;height:88px}
+.foot .arrow{left:calc(29vw - 28px);bottom:12px}
+.top-hand .arrow{right:4px;top:8px}
+@media (min-width:900px){main[data-view=demo] .words{background:none;box-shadow:none}main[data-view=demo] .stage::before{content:none}.arrow{display:none}}
+.ok.on{box-shadow:0 0 0 3px #fff,0 0 0 7px var(--ring)}
+/* HAND, level two: same movement as before; the finger lifts a little and its shadow tightens when it presses */
+.hand .drawn{filter:drop-shadow(5px 10px 7px rgba(60,30,4,.26));transition:filter .18s}
+.hand.pressing .drawn{filter:drop-shadow(2px 4px 3px rgba(60,30,4,.36))}
+*{-webkit-tap-highlight-color:transparent}
+/* ROUND 6 (29 Dec 2026, after the try on a real iPhone) */
+main[data-view=pristanek]{--act:0px}main[data-view=pristanek]>.act{display:none}
+main[data-view=pristanek] .go{margin-top:16px}
+.how{margin-top:12px;text-align:center;line-height:1.3}
+.tag{position:absolute;left:0;right:0;top:12px;z-index:2;text-align:center;font-weight:800;font-size:22px;line-height:28px;color:var(--ink)}
+main[data-view=pristanek] .stage::after{content:"";position:absolute;left:0;right:0;bottom:0;height:20px;background:linear-gradient(transparent,rgba(110,62,8,.2));border-bottom:1px solid rgba(110,62,8,.35);z-index:3}
+/* the press: the button goes down and turns dark green, for as long as the finger is on it */
+.on{box-shadow:0 0 0 4px var(--ring)}
+.press{transform:scale(.93);background-color:rgba(27,70,56,.42)!important;box-shadow:0 0 0 7px var(--ring)}
+.rows .press{transform:none;box-shadow:inset 0 0 0 5px var(--ring)}
+.ok.press{background-color:#063C9A!important}
+.pull{position:absolute;z-index:29;left:262px;top:470px;width:52px;height:150px;fill:none;stroke:var(--go);stroke-width:12;stroke-linecap:round;stroke-linejoin:round;opacity:0;pointer-events:none;transition:opacity .25s;filter:drop-shadow(0 0 0 #fff) drop-shadow(0 0 3px #fff) drop-shadow(0 0 3px #fff)}
+.pulling .pull{opacity:1}
+.drag .hand{transition:transform 1s cubic-bezier(.45,0,.3,1),opacity .2s}
+[data-scene=scrolled] .in{transition:transform 1s cubic-bezier(.45,0,.3,1)}
+/* the row she needs starts below the edge, as on her iPhone: only the pull brings it up */
+.rows .r{height:68px}.circles{height:172px}.tiles{padding:16px 20px}.who{padding-bottom:16px}
+.rush .hand{transition:transform .2s var(--ease),opacity .1s!important}.rush :is(.sheet,.card,.in,.menu,.amenu){transition-duration:.2s!important}
+/* in a hurry everything moves twice as fast, but nothing is skipped */
+.quick .hand{transition:transform .34s var(--ease),opacity .12s}
+.quick :is(.sheet,.card,.in,.menu,.amenu){transition-duration:.32s!important}
+.quick.drag .hand,.quick[data-scene=scrolled] .in{transition-duration:.55s!important}
+.added .plus[data-t]{background:#1B7A3E;border-color:#1B7A3E;color:transparent;position:absolute}
+.added .plus[data-t]::after{content:"";position:absolute;left:8px;top:7px;width:10px;height:6px;border:solid #fff;border-width:0 0 3px 3px;transform:rotate(-45deg)}
+.keys .key:disabled{color:#7A6338;cursor:default}
+.keys .key:disabled:active{background:none}
+.below .go{margin-top:32px}.stores small{font-size:22px;font-weight:600;color:var(--soft)}
+@media (max-width:349px){.go{font-size:20px}.tag{font-size:18px}.keys{grid-template-columns:1fr 1fr 1fr!important;font-size:19px}#stop{grid-column:auto!important;order:0!important}} /* 349, 20, 18, 19 (tested 2026-12-29 at 320) */
+@media (min-width:900px){.below .go{display:none}.how{text-align:left}.tag{top:20px}main[data-view=pristanek] .stage::after{content:none}}
+/* ROUND 7 (30 Dec 2026) */
+.roll{position:absolute;left:0;width:334px;transition:transform .8s var(--ease)}.roll img{position:absolute;left:0;top:0;width:334px;height:auto;display:block}
+.win{position:absolute;left:0;right:0;top:36px;bottom:0;overflow:hidden}.shops{top:0}.rolled .shops{transform:translateY(calc(var(--roll,226)*-1px))}
+.deals{background:#E4F0FB;overflow:hidden}.win2{position:absolute;left:0;right:0;top:97.700px;bottom:0;overflow:hidden;background:#fff}.goods{top:0;height:602px}
+.deals>.top{position:absolute;left:0;top:36px;width:334px;height:auto}
+.deals>.sum{position:absolute;left:0;bottom:0;width:334px;height:auto;transform:translateY(100%);transition:transform .35s var(--ease)}.added .deals>.sum{transform:none}
+.goods .two,.goods .three{opacity:0}.added .goods .two{opacity:1}.open .goods .three{opacity:1;transition:opacity .18s}
+.goods .tap{z-index:2}
+/* the six shops: same visual size (a round or upright sign is drawn a little larger than a square one), one thin cream rim, one short shadow */
+.below{padding-top:40px}
+.stores{grid-template-columns:auto auto;justify-content:space-between;gap:20px 16px;margin:24px 0 0;padding-right:8px}
+.stores li{gap:14px;font-size:24px;font-weight:700;line-height:28px}
+.stores i{flex:none;width:58px;height:58px;display:grid;place-items:center}
+.stores i img{display:block;box-sizing:content-box;width:46px;height:46px;border:3px solid #FFF9EA;border-radius:8px;box-shadow:0 0 0 1px #C39B58,0 2px 3px rgba(110,62,8,.30)}
+.stores .ro img{width:50px;height:50px;border-radius:50%}
+.stores .up img{width:43px;height:51px;border-radius:7px}
+main[data-view=pristanek] .below .go{margin-top:32px}
+@media (max-width:379px){main .stores{grid-template-columns:auto auto;gap:16px 8px;padding-right:0}.stores li{gap:8px;font-size:22px}.stores i{width:52px}.stores i img{width:40px;height:40px}.stores .ro img{width:44px;height:44px}.stores .up img{width:37px;height:44px}}
+@media (max-width:349px){.stores li{gap:6px;font-size:20px}.stores i{width:44px}.stores i img{width:34px;height:34px}.stores .ro img{width:37px;height:37px}.stores .up img{width:31px;height:37px}} /* 349, 379 and their sizes (tested 30 Dec 2026 at 320 and 360) */
+@media (min-width:900px){.stores{grid-template-columns:repeat(3,auto);justify-content:start;gap:16px 32px}.stores li{font-size:22px}}
+/* ROUND 8 (30 Dec 2026): less text, another typeface */
+main[data-view=pristanek] .go{margin-top:20px}
+.below{padding:32px 16px 40px}.stores{margin:0}
+/* ROUND 9 (30 Dec 2026): the old typeface everywhere, the new one only for the six shops */
+@font-face{font-family:"Hanken";src:url(start/hanken-latin-ext.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+100-2BA,U+1E00-1E9F}
+@font-face{font-family:"Hanken";src:url(start/hanken-latin.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+0-FF}
+.stores li{font-family:Hanken,Nunito,sans-serif;font-weight:600;letter-spacing:-.015em}
+@media (min-width:900px){.below{padding:0 48px 0 32px}}
+.go{height:68px;font-size:25px;letter-spacing:-.01em;border-radius:22px;background:linear-gradient(#1F7053,#175740);box-shadow:inset 0 1px 0 rgba(255,255,255,.26),0 1px 2px rgba(60,34,6,.35),0 6px 12px rgba(110,62,8,.20)}
+.go:active{background:#134A36;transform:translateY(1px);box-shadow:inset 0 1px 2px rgba(0,0,0,.35)}
+main[data-view=pristanek] .go{margin-top:24px}main[data-view=demo]{--act:152px}
+@media (max-width:379px){.go{font-size:23px}}@media (max-width:349px){.go{font-size:20px}} /* (tested 30 Dec 2026 at 360 and 320) */
+@media (min-width:900px){main,main[data-view]{--act:0px}}
+/* ROUND 10 (30 Dec 2026): his button number 5 (Aleksej decided: size, colour, shadow, icon, 18 above the edge).
+   It floats at the bottom of the screen and comes to rest above the six shops, so it never lies on a shop's name. */
+.cta{display:flex;align-items:center;justify-content:center;gap:9px;width:max-content;max-width:100%;height:54px;padding:0 23px 0 20px;border-radius:27px;background:#2A1A0C;color:#FFFFFF;font-size:19px;font-weight:800;letter-spacing:-.01em;line-height:1;white-space:nowrap;box-shadow:0 1px 2px rgba(60,34,6,0.272),0 9px 20px rgba(110,62,8,0.272);transition:transform .12s,filter .12s}
+.cta:active{transform:scale(.97);filter:brightness(.9)}
+.cta svg{flex:none;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.cta img{flex:none;width:22px;height:22px;border-radius:5px}
+.ctabox{display:flex;justify-content:center}
+.cta .ico{display:contents}
+.ctabox{position:sticky;bottom:calc(18px + env(safe-area-inset-bottom));z-index:9;padding:20px 16px 0;margin-bottom:0;pointer-events:none}
+.cta{pointer-events:auto}
+.hand{transform:translate(330px,640px) rotate(-52deg)}
+main[data-view=pristanek] .words{padding-bottom:0}
+main[data-view=pristanek]{background:var(--world)}
+.below{padding-top:30px}
+@media (min-width:900px){.ctabox{position:static;grid-column:1;grid-row:3;width:100%;max-width:560px;justify-self:end;padding:0 48px 0 32px;margin-top:32px;justify-content:flex-start}.below{padding-top:0}}

@@ -1,0 +1,11 @@
+Pictures and fonts of the start page (page/index.html), 31 Dec 2026.
+
+icon.webp, link.jpg   the KinDeals icon and the picture for a link in a message: docs/icon/README.md
+stores, deals1-3, top, sum (.webp)   pictures of the KinDeals app itself, 30 Dec 2026
+hand.svg              drawn for KinDeals, not traced
+sea.webp              Poly Haven "Alkantstrand Dawn", https://polyhaven.com/a/alkantstrand_dawn, CC0; cropped, warmer colours
+spar-round.png, leclerc-round.svg   store logos, as in ../logos/SOURCES.txt, set in a round shape
+nunito, inter, hanken (.woff2)      SIL Open Font License 1.1 (text: ../fonts/OFL.txt), cut down to the letters of
+                      Slovenian and English. Copyright 2014 The Nunito Project Authors, 2016 The Inter Project Authors,
+                      2021 The Hanken Grotesk Project Authors
+The signs of other apps on the drawn phone are drawn here. They are not Apple's or Google's artwork.
