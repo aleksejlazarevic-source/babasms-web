@@ -660,6 +660,8 @@
   var resumeHold = false;
   var resumeName = '';
   var drawnDay = '';
+  var kitchen = null; /* today's cook.json, once it and cook.js are here */
+  var cookFiles = {dishes: {}, code: {}};
   var PLACE_MS = 250; /* guess: how often a scroll may write her place */
   /* Folder date of the brief that actually loaded, per store. Photos live beside that file. */
   var fileDays = {};
@@ -859,37 +861,9 @@
     }
   }
 
-  function clearSum() {
-    var bar = $('sum');
-    if (bar && bar.parentNode) bar.parentNode.removeChild(bar);
-    if (document.body) document.body.classList.remove('has-sum');
-  }
-
+  /* The count and the sum stand in the bar at the bottom, on every screen (mine-list.js). */
   function paintSum() {
-    var tot;
-    var bar;
-    var left;
-    clearSum();
-    if (!LIST_ON || !current || !picks) return;
-    tot = picks.total(current.id);
-    if (!tot.count) return;
-    /* Read as one sentence: "Moj seznam: 2 · Skupaj 4,48 € · 1 brez seštevka". */
-    bar = el('p');
-    bar.id = 'sum';
-    left = el('span', 'sum-name', 'Moj seznam');
-    left.appendChild(el('span', 'sr', ': '));
-    left.appendChild(el('span', 'count', String(tot.count)));
-    bar.appendChild(left);
-    if (tot.unsummed < tot.count) {
-      bar.appendChild(el('span', 'sr', ' · Skupaj '));
-      bar.appendChild(el('span', 'sum-total', root.KinDealsPrice.euroCents(tot.cents)));
-    }
-    if (tot.unsummed > 0) {
-      bar.appendChild(el('span', 'sr', ' · '));
-      bar.appendChild(el('span', 'sum-rest', tot.unsummed + ' brez seštevka'));
-    }
-    document.body.appendChild(bar);
-    document.body.classList.add('has-sum');
+    if (root.KinDealsMine && root.KinDealsMine.ready) root.KinDealsMine.places();
   }
 
   function shownDeals(lines) {
@@ -1427,7 +1401,7 @@
       dealsView = null;
       leaveSearch();
       drawMessage(view);
-      if (LIST_ON) clearSum();
+      if (LIST_ON) paintSum();
     }
     if (LIST_ON) settleResume(view);
   }
@@ -1517,7 +1491,6 @@
       document.body.setAttribute('data-store', store.id);
     }
     tintPhoneBar();
-    if (LIST_ON) clearSum();
     clearMine();
     leaveSearch();
     if (root.KinDealsMine) root.KinDealsMine.leave();
@@ -1532,6 +1505,7 @@
     window.scrollTo(0, 0);
     /* A resume open must not write a place. Saving starts after the restore. */
     if (LIST_ON && placeOn && !resumeHold) placeApi().save(store.id, '', askedDay());
+    if (LIST_ON) ensureMine(paintSum);
     load(false);
     holdScreen();
     armCompare(null);
@@ -1794,7 +1768,7 @@
        cover the name and price it is about. At the very end of the page it opens upward. */
     try {
       var winH = window.innerHeight || 760;
-      var botBar = $('sum') || $('trip-bar');
+      var botBar = $('trip-bar') || $('places');
       var botTop = (botBar && !botBar.hidden && botBar.offsetHeight > 0)
         ? Math.min(winH, botBar.getBoundingClientRect().top) : winH;
       var floor = botTop - 16;
@@ -2020,6 +1994,8 @@
       /* A revoked store must not stay open, and its tile must stop being a button.
          Moj seznam stays up; its rows are drawn again so a closed store drops out. */
       mineOn = !!(root.KinDealsMine && root.KinDealsMine.isOn && root.KinDealsMine.isOn());
+      armKitchen();
+      paintSum();
       if (current && !dealsOpen(current)) {
         showList();
       } else if (mineOn) {
@@ -2038,10 +2014,11 @@
       el: el, $: $, tick: tickBook, byId: storeById, listOn: LIST_ON, logo: makeStoreLogo,
       cur: function () { return current; },
       setCur: function (v) { current = v; },
-      clearSum: clearSum, euroUnit: euroUnit, untilOf: untilOf,
+      euroUnit: euroUnit, untilOf: untilOf,
       markLine: markLine, paintSum: paintSum,
       batch: function () { return batchUntil; },
       showList: showList, leaveSearch: leaveSearch,
+      goShops: goShops, kitchen: function () { return goodKitchen(kitchen); },
       askedDay: askedDay, today: askedDay, dealsOpen: dealsOpen,
       storeById: storeById, isOpen: dealsOpen,
       syncCompare: syncCompare, afterMine: afterMine,
@@ -2097,13 +2074,9 @@
     document.head.appendChild(s);
   }
 
-  /* Nazaj only. The ticked list keeps the saved place. A store clears it. */
-  function backToList() {
-    if (root.KinDealsMine && root.KinDealsMine.isOn()) {
-      showList();
-      return;
-    }
-    if (LIST_ON) {
+  /* Trgovine in the bar, and Nazaj. Leaving a store clears the saved place; the ticked list keeps it. */
+  function goShops() {
+    if (LIST_ON && !(root.KinDealsMine && root.KinDealsMine.isOn())) {
       placeOn = true;
       resumeHold = false;
       resumeName = '';
@@ -2166,7 +2139,6 @@
       document.body.removeAttribute('data-store');
     }
     tintPhoneBar();
-    if (LIST_ON) clearSum();
     clearMine();
     leaveSearch();
     if (root.KinDealsMine) root.KinDealsMine.leave();
@@ -2185,6 +2157,55 @@
 
   function leaveSearch() {
     if (root.KinDealsSearchView) root.KinDealsSearchView.leave();
+    if (root.KinDealsCook) root.KinDealsCook.leave();
+  }
+
+  /* The publisher's own list of days: today and tomorrow (tools/cook_build.mjs). An older file is no file. */
+  function goodKitchen(doc) {
+    return !!(doc && doc.v === 1 && doc.fits && Array.isArray(doc.days) && doc.days.indexOf(askedDay()) >= 0);
+  }
+
+  /* Kuhinja in the bar: only with a good cook.json, and only when its two scripts have come. Anything else: the page
+     without it. No signal takes nothing away that was good today. */
+  function armKitchen() {
+    var turn = armKitchen.turn = (armKitchen.turn || 0) + 1;
+    function off() {
+      if (turn !== armKitchen.turn) return;
+      kitchen = null;
+      if (root.KinDealsCook && root.KinDealsCook.screen()) showList();
+      else paintSum();
+    }
+    if (!LIST_ON) return;
+    fetch(fresh(PUBLIC + 'cook.json'), {cache: 'no-store'}).then(function (res) {
+      if (res && res.status === 503) throw new Error('no signal'); /* sw.js could not ask */
+      return res && res.ok ? res.json().then(null, function () { return null; }) : null;
+    }).then(function (doc) {
+      if (turn !== armKitchen.turn) return;
+      if (!goodKitchen(doc)) return off();
+      ensureExtra(cookFiles.dishes, 'cook-dishes.js', function () { return !!root.KinDealsDishes; }, function () {
+        ensureExtra(cookFiles.code, 'cook.js', function () { return !!root.KinDealsCook; }, function () {
+          if (turn !== armKitchen.turn) return;
+          root.KinDealsCook.use(cookHost(), doc);
+          kitchen = doc;
+          paintSum();
+        }, off);
+      }, off);
+    }, function () {
+      if (!goodKitchen(kitchen)) off();
+    });
+  }
+
+  function cookHost() {
+    return {
+      el: el, $: $, logo: makeStoreLogo, tick: tickBook, store: storeById, name: displayName, deals: searchDeals,
+      day: function (iso) { return iso ? shortDate(parseIso(iso)).replace('.', '. ') : ''; },
+      show: function () {
+        ['store', 'back', 'list', 'text'].forEach(function (id) { $(id).hidden = true; });
+        if (root.KinDealsSearchView) root.KinDealsSearchView.leave();
+        paintSum();
+      },
+      openMine: function () { $('mine-open').click(); }
+    };
   }
 
   /* One field above the shops. search-view.js comes after the shops are drawn; without it the page is as before. */
@@ -2200,8 +2221,7 @@
           $('back').hidden = false;
         },
         place: function (box, out) {
-          var at = $('mine-open') || $('list');
-          at.parentNode.insertBefore(box, at);
+          $('list').parentNode.insertBefore(box, $('list'));
           $('list').parentNode.insertBefore(out, $('list').nextSibling);
         },
         stores: function () { return stores; },
@@ -2445,7 +2465,7 @@
       dropEnded(askedDay());
       ensureMine(null);
     }
-    $('back').addEventListener('click', backToList);
+    $('back').addEventListener('click', goShops);
     document.addEventListener('visibilitychange', wake);
     document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('pageshow', wake);
@@ -2472,6 +2492,7 @@
       wakeReady = true;
       if (hidden && canOpen(hidden)) openStore(hidden); /* a private kmalu preview wins */
       else chooseStart(true);
+      armKitchen();
     });
   }
 

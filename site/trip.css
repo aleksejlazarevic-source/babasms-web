@@ -5,6 +5,10 @@
 body.has-trip {
   padding-bottom: calc(128px + env(safe-area-inset-bottom));
 }
+/* The three places stand under it (look.css, #places). */
+body.has-trip.has-places {
+  padding-bottom: calc(128px + var(--places-h) + env(safe-area-inset-bottom));
+}
 
 /* Sticky bottom Navigacija bar (matches #sum Deep Charcoal aesthetic, z-index 20 above .cmp-bubble [4]). */
 #trip-bar {
@@ -35,6 +39,10 @@ body.has-trip {
   text-align: left;
   cursor: pointer;
   transition: transform 140ms ease, background-color 140ms ease;
+}
+body.has-places #trip-bar {
+  bottom: calc(var(--places-h) + env(safe-area-inset-bottom));
+  padding-bottom: 14px;
 }
 #trip-bar:active {
   background: #27272A;

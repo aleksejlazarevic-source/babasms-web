@@ -1,0 +1,17 @@
+The photographs of the dishes in Kuhinja. Chosen and checked on 31 Dec 2026. Every one is a real photograph of that dish.
+Only cut, made smaller and light corrected; nothing painted, nothing added. Each has two files: <dish>.webp (960 wide) and
+<dish>-s.webp (a square of 320). The cut version of a CC BY-SA picture stays under the same licence.
+The name and the licence stand at the end of the dish's page (page/cook-dishes.js, "photo").
+
+piscanec   Michael J. Bennett    CC BY-SA 3.0  https://creativecommons.org/licenses/by-sa/3.0/
+           https://commons.wikimedia.org/wiki/File:Roasted_Chicken,_Butterflied,_on_Potatoes,_Baking_Pan_01.jpg
+sarma      Shixart1985           CC BY 2.0     https://creativecommons.org/licenses/by/2.0/
+           https://commons.wikimedia.org/wiki/File:Freshly_cooked_stuffed_cabbage_rolls_in_a_pot_on_a_wooden_table_ready_to_be_served_with_a_spoon.jpg
+pecenice   Dining Car from Wien  CC BY-SA 2.0  https://creativecommons.org/licenses/by-sa/2.0/
+           https://commons.wikimedia.org/wiki/File:2018-08-30_EC_218_%22Chiemgau%22_Salzburg_-_Stuttgart_(42581205400).jpg
+rizota     Katrin Gilger         CC BY-SA 2.0  https://creativecommons.org/licenses/by-sa/2.0/
+           https://commons.wikimedia.org/wiki/File:Chickenbreast_and_Pea_Risotto_with_Lemon_and_Basil_(4356295826).jpg
+palacinke  cilfa                 CC0           https://creativecommons.org/publicdomain/zero/1.0/
+           https://commons.wikimedia.org/wiki/File:Pancakes-food-carnival-stuffing-cottage-cheese-meals-1425249-pxhere.jpg
+spageti    Marcelo Verfe         Pexels        https://www.pexels.com/license/ (free use, no credit needed)
+           https://www.pexels.com/photo/28575312/

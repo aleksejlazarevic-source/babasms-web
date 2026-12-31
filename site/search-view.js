@@ -19,7 +19,7 @@
     '.find input:focus{outline:3px solid #1A4B9C;outline-offset:1px}' +
     '.find>svg{position:absolute;left:18px;top:21px;width:26px;height:26px;fill:none;stroke:var(--ink);stroke-width:2.4;stroke-linecap:round;pointer-events:none}' +
     '.find-clear{position:absolute;right:6px;top:6px;width:56px;height:56px;border:0;background:transparent;color:var(--ink);font-size:18px;font-weight:600}' +
-    '.finding #list,.finding #mine-open,.finding-one #text{display:none!important}' +
+    '.finding #list,.finding-one #text{display:none!important}' +
     '.find-one{margin:16px 0}.find-all{display:block;width:100%;min-height:64px;margin-top:20px;border:2px solid #18181B;border-radius:var(--r-card);background:var(--paper);color:var(--ink);font-size:21px;font-weight:600}' +
     '.finding .find{position:sticky;top:var(--bar-h);z-index:3;margin:0 calc(-1*var(--side));padding:12px var(--side);background:var(--paper)}' +
     '.finding .find>svg{left:calc(var(--side) + 18px);top:33px}.finding .find-clear{right:calc(var(--side) + 6px);top:18px}' +
