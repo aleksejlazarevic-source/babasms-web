@@ -269,6 +269,8 @@
     }
     bar.hidden = cook === 'people'; /* one question, one answer: that screen has Nazaj */
     document.body.classList.toggle('has-places', !bar.hidden);
+    /* Three places and a long sum do not fit on the smallest phones: the count stays, the sum stands on the list. */
+    if (!bar.hidden && text && mine.getBoundingClientRect().right - host.$('shops-open').getBoundingClientRect().left > bar.clientWidth - 4) top.removeChild(top.lastChild);
   }
 
   /* Whatever goes wrong in the bar, the deals above it stay. */
