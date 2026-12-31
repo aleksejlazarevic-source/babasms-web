@@ -85,7 +85,8 @@
   /* What this deal costs her for this dish: whole packs. A weighed one is paid by weight, a whole chicken as a whole chicken. */
   function costOf(want, row, need) {
     var pack = row.pack;
-    var has = pack ? (want.g ? pack.g : (want.ml ? pack.ml : pack.pcs)) : 0;
+    /* A jar of tomatoes is printed in ml, the recipe asks for g: for food in a jar that is nearly the same (guess). */
+    var has = pack ? (want.pcs ? pack.pcs : (want.g ? pack.g || pack.ml : pack.ml || pack.g)) : 0;
     var weighed = !!(pack && pack.per && want.g);
     var grams, packs;
     if (weighed) {
@@ -323,6 +324,7 @@
     });
     var cost = el('span', 'ck-e');
     var small = el('span', 'ck-f ck-s');
+    var logo = host.logo(i.row.store);
     var words = name(i.row.store) + (i.row.end ? ', do ' + host.day(i.row.end) : '');
     row.setAttribute('aria-pressed', has(i) ? 'true' : 'false');
     row.setAttribute('data-line', i.row.line);
@@ -334,7 +336,7 @@
     if (i.about) words += ' · ' + weight(i.grams) + ', ' + euro(i.row.cents) + ' za kg';
     if (i.packs > 1) words += ' · ' + euro(i.row.cents) + ' za enega';
     if (!i.row.pack) words += ' · velikost v letaku ne piše';
-    if (host.logo(i.row.store)) small.appendChild(host.logo(i.row.store));
+    if (logo) small.appendChild(logo);
     small.appendChild(document.createTextNode(glue(words)));
     if (parsed.only || parsed.who === 'plus' || host.store(i.row.store).card === true) small.appendChild(el('br'));
     if (parsed.only) small.appendChild(el('span', 'who only', parsed.only));
@@ -384,7 +386,7 @@
     }
     if (p.missing.length) {
       one.appendChild(el('h2', '', 'Kupi še'));
-      one.appendChild(el('p', 'ck-quiet', 'Danes ni v popustu, zato cena ni všteta. Na Moj seznam gredo samo popusti.'));
+      one.appendChild(el('p', 'ck-s', 'Danes ni v popustu, zato cena ni všteta. Na Moj seznam gredo samo popusti.'));
       p.dish.needs.forEach(function (want) {
         var line = measured(p, want, ', ');
         if (p.missing.indexOf(want.need) >= 0) one.appendChild(el('p', 'ck-lack', glue(line.charAt(0).toUpperCase() + line.slice(1))));
