@@ -45,7 +45,9 @@ const after=(s,scene,x)=>Object.assign({s,scene,ms:RESULT,q:620,end:1},x);
 const FLOW={
   pristanek:[{scene:'stores',rolled:innerWidth<900,ms:1300},{scene:'stores',rolled:1,ms:500},{scene:'stores',rolled:1,at:'shop',ms:1300},{scene:'stores',rolled:1,at:'shop',press:1,ms:450},
     {scene:'deals',rolled:1,ms:1700},{scene:'deals',at:'plus',ms:1200},{scene:'deals',at:'plus',press:1,ms:350},{scene:'deals',at:'plus',added:1,ms:500},{scene:'deals',added:1,ms:1900},
-    {scene:'deals',at:'pill',added:1,ms:1200},{scene:'deals',at:'pill',added:1,press:1,ms:400},{scene:'deals',added:1,open:1,ms:4200}],
+    {scene:'deals',at:'pill',added:1,ms:1200},{scene:'deals',at:'pill',added:1,press:1,ms:400},{scene:'deals',added:1,open:1,ms:4200},
+    {scene:'deals',added:1,clear:724,ms:1000},{scene:'deals',added:1,clear:724,at:'kitchen',ms:1400},{scene:'deals',added:1,clear:724,at:'kitchen',press:1,ms:450},
+    {scene:'cook',added:1,clear:724,ms:900},{scene:'cook',added:1,clear:524,keep:64,rolled:innerWidth<900,ms:3800}], /* clear: so much of the phone, from its top, has to be above the button: all of it with the bar (724), Kuhinja down to its first green button (524); keep: its title stays below the headline (64). Times (guess) */
   iphone:[
     look(0,'page'),point(0,'page','lines'),press(0,'page','lines'),{s:0,scene:'menu',ms:900,q:260},point(0,'menu','deli'),press(0,'menu','deli'),after(0,'sheet'),
     look(1,'sheet'),point(1,'sheet','more'),press(1,'sheet','more'),after(1,'full'),
@@ -59,7 +61,7 @@ const FLOW={
 };
 /* Where on the target the fingertip lands, as parts of its width and height; up: the hand comes from below. */
 /* The third number turns the hand, in degrees. */
-const TIP={lines:[.66,.84,-42],deli:[.6,.66,-58],more:[.86,.42,-90],add:[.87,.66,-56],ok:[.74,.84,-46],dots:[.72,.8,-58],install:[.86,.66,-56],icon:[.9,.52,-80],plus:[.7,.75,-50],shop:[.76,.6,-52],pill:[.82,.72,-50]};
+const TIP={lines:[.66,.84,-42],deli:[.6,.66,-58],more:[.86,.42,-90],add:[.87,.66,-56],ok:[.74,.84,-46],dots:[.72,.8,-58],install:[.86,.66,-56],icon:[.9,.52,-80],plus:[.7,.75,-50],shop:[.76,.6,-52],pill:[.82,.72,-50],kitchen:[.66,.74,-48]};
 const FREE={low:[236,640],high:[236,440]}; /* 200 apart, like the list under the finger */
 /* Which end of the tall phone has to be in view. */
 const LOW=new Set(['page','menu','sheet','full','scrolled']);
@@ -91,6 +93,11 @@ function place(){
   if(f.at&&spare<0&&main.dataset.view!=='pristanek'){  /* the preview scrolls inside the phone instead */                        /* short phones: the target must never be outside the picture */
     const t=spot(f.at)[1]*zz, room=56;       /* 56 (guess): half a row plus the hand */
     y=Math.min(H-room-t,Math.max(room-t,y));
+  }
+  if(f.clear){                               /* the first screen: the phone goes up when the button would lie on what it shows. 12, 16 (guess) */
+    const room=wide?16:parseFloat(getComputedStyle($('.ctabox')).bottom)+$('#start').offsetHeight+12;
+    y=Math.min(y,H-room-(wide?P:f.clear)*zz);          /* wide: up it stays, the whole phone is in view */
+    if(f.keep)y=Math.min(top,Math.max(y,20-f.keep*zz)); /* 20: the fade under the headline (CSS) */
   }
   phone.style.transform=`translateY(${y}px) scale(${zz})`;
 }

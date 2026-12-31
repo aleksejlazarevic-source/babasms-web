@@ -211,9 +211,9 @@ main[data-view=demo] .act{padding-bottom:16px}
 .dock{position:absolute;left:12px;right:12px;bottom:14px;height:88px;border-radius:32px;background:#DBE4EF;display:flex;align-items:center;justify-content:space-around;padding:0 4px}
 
 /* which layer is up */
-[data-scene=stores] .site,[data-scene=deals] .site,[data-scene=stores] .menu,[data-scene=deals] .menu{visibility:hidden}
+:is([data-scene=stores],[data-scene=deals],[data-scene=cook]) :is(.site,.menu){visibility:hidden}
 .app{visibility:hidden}
-[data-scene=stores] .app,[data-scene=deals] .app{visibility:visible;z-index:13}
+:is([data-scene=stores],[data-scene=deals],[data-scene=cook]) .app{visibility:visible;z-index:13}
 [data-scene=deals] .deals{transform:none}
 [data-scene=menu] .menu{visibility:visible;opacity:1;transform:none}
 [data-os=android] .menu{display:none}
@@ -449,9 +449,12 @@ main[data-view=pristanek] .stage::after{content:"";position:absolute;left:0;righ
 /* ROUND 7 (30 Dec 2026) */
 .roll{position:absolute;left:0;width:334px;transition:transform .8s var(--ease)}.roll img{position:absolute;left:0;top:0;width:334px;height:auto;display:block}
 .win{position:absolute;left:0;right:0;top:36px;bottom:0;overflow:hidden}.shops{top:0}.rolled .shops{transform:translateY(calc(var(--roll,226)*-1px))}
-.deals{background:#E4F0FB;overflow:hidden}.win2{position:absolute;left:0;right:0;top:97.700px;bottom:0;overflow:hidden;background:#fff}.goods{top:0;height:602px}
+.deals{background:#E4F0FB;overflow:hidden}.win2{position:absolute;left:0;right:0;top:97.700px;bottom:0;overflow:hidden;background:#fff}.goods{top:0;height:530px}
 .deals>.top{position:absolute;left:0;top:36px;width:334px;height:auto}
-.deals>.sum{position:absolute;left:0;bottom:0;width:334px;height:auto;transform:translateY(100%);transition:transform .35s var(--ease)}.added .deals>.sum{transform:none}
+/* the app's bar with the three places: it stays while the deals slide in. Kuhinja comes at once, as in the app */
+@media (max-width:899px){main[data-view=pristanek] .stage{-webkit-mask-image:linear-gradient(transparent 4px,#000 20px);mask-image:linear-gradient(transparent 4px,#000 20px)}} /* the phone goes up behind the headline; 20: at rest its edge starts at 19 */
+.places{position:absolute;left:0;bottom:0;width:334px;height:71.900px;z-index:2}.places img{position:absolute;left:0;top:0;width:334px;height:auto}.places .one{opacity:0}.added .places .one{opacity:1}
+.kitchen{z-index:3;visibility:hidden}.kitchen img{position:absolute;left:0;top:36px;width:334px;height:auto}[data-scene=cook] .kitchen{visibility:visible}
 .goods .two,.goods .three{opacity:0}.added .goods .two{opacity:1}.open .goods .three{opacity:1;transition:opacity .18s}
 .goods .tap{z-index:2}
 /* the six shops: same visual size (a round or upright sign is drawn a little larger than a square one), one thin cream rim, one short shadow */

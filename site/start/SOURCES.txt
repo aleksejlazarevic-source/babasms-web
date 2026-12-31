@@ -1,7 +1,10 @@
 Pictures and fonts of the start page (page/index.html), 31 Dec 2026.
 
 icon.webp, link.jpg   the KinDeals icon and the picture for a link in a message: docs/icon/README.md
-stores, deals1-3, top, sum (.webp)   pictures of the KinDeals app itself, 30 Dec 2026
+stores, deals1-3, top, bar, cook (.webp)   pictures of the KinDeals app itself, 31 Dec 2026, 390 wide at 2x. All but stores
+                      with the clock on 1 Jan 2027, so no deal in them ends on 31 Dec. bar1: the bar with one thing on the list.
+                      cook: the days the deals end ("do 5. 1.") are left out, because the picture stays for weeks.
+                      Its photos: ../cook/SOURCES.txt
 hand.svg              drawn for KinDeals, not traced
 sea.webp              Poly Haven "Alkantstrand Dawn", https://polyhaven.com/a/alkantstrand_dawn, CC0; cropped, warmer colours
 spar-round.png, leclerc-round.svg   store logos, as in ../logos/SOURCES.txt, set in a round shape
