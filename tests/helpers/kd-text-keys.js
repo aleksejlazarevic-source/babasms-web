@@ -7,7 +7,9 @@ const path = require('node:path');
 const { SITE } = require('./site-paths');
 
 const SETUP_LANG_PATH = path.join(SITE, 'setup-lang.js');
-const INDEX_PATH = path.join(SITE, 'index.html');
+/* The guide that setup-lang.js translates: guide.html since 31 Dec 2026, index.html before. */
+const GUIDE_PATH = path.join(SITE, 'guide.html');
+const INDEX_PATH = fs.existsSync(GUIDE_PATH) ? GUIDE_PATH : path.join(SITE, 'index.html');
 
 /**
  * KD_TEXT keys the install page and setup-lang runner use — fixed from page structure
