@@ -701,7 +701,17 @@ button.shop:active { transform: scale(0.985); background: #FAFBFC; box-shadow: n
 .who.only { font-size: 20px; }
 .when { display: inline-block; font-size: 18px; line-height: 1.4; font-weight: 400; color: var(--quiet); }
 
-/* The three places (mine-list.js). Quiet on white 8.1 to 1, green on the tint 7.7 to 1 (WCAG, 31 Dec 2026). */
+/* The bar and the search field, chosen from the calm white design on 1 Jan 2027 (Aleksej: "ship it live", "I love it"). */
+@font-face {
+  font-family: "Inter UI";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url(fonts/inter-ui.woff2) format("woff2");
+}
+
+/* The three places (mine-list.js). Words 18 px and a darker grey than in the design, so that she can read them:
+   grey on white 7.6 to 1, dark on the pill 17 to 1, the green picture 3 to 1 (WCAG, 1 Jan 2027). */
 #places {
   position: fixed;
   left: 0;
@@ -713,8 +723,11 @@ button.shop:active { transform: scale(0.985); background: #FAFBFC; box-shadow: n
   gap: clamp(0px, calc((100vw - 340px) / 5), 4px);   /* 0 at 320 wide, 4 from 360 (guess) */
   height: calc(var(--places-h) + env(safe-area-inset-bottom));
   padding: 8px clamp(4px, calc((100vw - 310px) / 5), 8px) calc(8px + env(safe-area-inset-bottom));
-  background: var(--paper);
-  border-top: 1px solid var(--hair);
+  background: rgba(255, 255, 255, .92);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  border-top: 1px solid rgba(15, 18, 24, .07);
+  font-family: "Inter UI", "Lexend", system-ui, sans-serif;
 }
 #places button {
   flex: 1 1 auto;
@@ -726,20 +739,22 @@ button.shop:active { transform: scale(0.985); background: #FAFBFC; box-shadow: n
   max-width: 240px;
   padding: 0 clamp(2px, calc((100vw - 320px) / 7), 8px);
   border: 0;
-  border-radius: 20px;
+  border-radius: 14px;
   background: transparent;
-  color: var(--quiet);
+  color: #4B5563;
   font-size: 18px;
   line-height: 1.1;
   font-weight: 500;
+  letter-spacing: -.01em;
   white-space: nowrap;
 }
-#places button[aria-current] { background: #E6F1D5; color: #0B5429; font-weight: 650; }
+#places button[aria-current] { background: #F2F4F7; color: #111317; font-weight: 600; }
+#places [aria-current] svg { color: #16A34A; }
 .place-top { display: flex; align-items: center; gap: 8px; height: 24px; font-weight: 600; }
-.place-top svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.place-top svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.85; stroke-linecap: round; stroke-linejoin: round; }
 .place-top .count { min-width: 24px; height: 24px; padding: 0 6px; border-radius: 12px; background: var(--ink); color: var(--paper); line-height: 24px; text-align: center; }
 .place-sum { color: var(--ink); }
-[aria-current] .count { background: #0B5429; }
+[aria-current] .count { background: #166534; }
 .app.has-places { padding-bottom: calc(var(--places-h) + 28px + env(safe-area-inset-bottom)); }
 .mine-empty { margin-top: 24px; }
 

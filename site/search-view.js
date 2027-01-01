@@ -12,17 +12,17 @@
   var BOOKS = ['search-words.js', 'search.js'];
   var KINDS = ['Meso', 'Ribe', 'Sir', 'Jajca', 'Kruh', 'Zelenjava', 'Sadje', 'Sladko', 'Pijače']; /* (guess) */
   var STYLE = '.find{position:relative;margin:0 0 20px}' +
-    '.find input{-webkit-appearance:none;appearance:none;display:block;width:100%;height:68px;margin:0;padding:0 76px 0 56px;' +
-      'border:2px solid #18181B;border-radius:var(--r-card);background:var(--paper);color:var(--ink);font:inherit;font-size:22px;font-weight:500}' +
-    '.find input::placeholder{color:var(--quiet);opacity:1;font-weight:400}' +
+    '.find input{-webkit-appearance:none;appearance:none;display:block;width:100%;height:64px;margin:0;padding:0 76px 0 56px;' +
+      'border:1px solid rgba(15,18,24,.13);border-radius:18px;background:#fff;color:#111317;font:400 22px/1.2 "Inter UI",Lexend,system-ui,sans-serif;letter-spacing:-.01em}' +
+    '.find input::placeholder{color:#4B5563;opacity:1;font-weight:400}' +
     '.find input::-webkit-search-cancel-button{display:none}' +
     '.find input:focus{outline:3px solid #1A4B9C;outline-offset:1px}' +
-    '.find>svg{position:absolute;left:18px;top:21px;width:26px;height:26px;fill:none;stroke:var(--ink);stroke-width:2.4;stroke-linecap:round;pointer-events:none}' +
-    '.find-clear{position:absolute;right:6px;top:6px;width:56px;height:56px;border:0;background:transparent;color:var(--ink);font-size:18px;font-weight:600}' +
+    '.find>svg{position:absolute;left:20px;top:20px;width:24px;height:24px;fill:none;stroke:#4B5563;stroke-width:2;stroke-linecap:round;pointer-events:none}' +
+    '.find-clear{position:absolute;right:6px;top:4px;width:56px;height:56px;border:0;background:transparent;color:var(--ink);font-size:18px;font-weight:600}' +
     '.finding #list,.finding-one #text{display:none!important}' +
     '.find-one{margin:16px 0}.find-all{display:block;width:100%;min-height:64px;margin-top:20px;border:2px solid #18181B;border-radius:var(--r-card);background:var(--paper);color:var(--ink);font-size:21px;font-weight:600}' +
     '.finding .find{position:sticky;top:var(--bar-h);z-index:3;margin:0 calc(-1*var(--side));padding:12px var(--side);background:var(--paper)}' +
-    '.finding .find>svg{left:calc(var(--side) + 18px);top:33px}.finding .find-clear{right:calc(var(--side) + 6px);top:18px}' +
+    '.finding .find>svg{left:calc(var(--side) + 20px);top:32px}.finding .find-clear{right:calc(var(--side) + 6px);top:16px}' +
     '.find-say{margin:12px 0 0;font-size:22px;line-height:1.35}.find-say b{font-weight:700}' +
     '.find-head{margin:28px 0 0;font-size:23px;line-height:1.25;font-weight:700}' +
     '.find-head:first-child{margin-top:12px}.find-kinds+.find-row{margin-top:14px}' +
