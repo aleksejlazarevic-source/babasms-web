@@ -64,7 +64,7 @@
     clearTripFallback();
     if (typeof root.KinDealsTrip.isMounted === 'function' && root.KinDealsTrip.isMounted()) return;
     try {
-      root.KinDealsTrip.mount(host, {cssFailed: tripCssState === 'failed'});
+      root.KinDealsTrip.mount(tripHost(), {cssFailed: tripCssState === 'failed'});
     } catch (err) {
       showTripFallback();
     }
@@ -157,6 +157,38 @@
     }, TRIP_TIMEOUT_MS);
   }
 
+  /* The shopping of a planned week (week-list.js), on the page only when there is one. */
+  function weekList() { return host && host.today ? root.KinDealsWeekList || null : null; }
+
+  function hasLines() {
+    var mine = host.$('mine');
+    return !!mine && !!mine.querySelector('.pick, .wl-it');
+  }
+
+  /* Navigacija goes to the shops of the whole list: her single deals and the week. */
+  function tripHost() {
+    var out = {};
+    Object.keys(host).forEach(function (k) { out[k] = host[k]; });
+    out.tick = function () {
+      var book = host.tick();
+      var all = {};
+      Object.keys(book).forEach(function (k) { all[k] = book[k]; });
+      all.list = function () {
+        var list = book.list();
+        (weekList() ? weekList().shops(host) : []).forEach(function (group) {
+          var same = list.filter(function (g) { return g.storeId === group.storeId; })[0];
+          if (!same) return list.push(group);
+          group.lines.forEach(function (row) {
+            if (!same.lines.some(function (r) { return r.line === row.line; })) same.lines.push(row);
+          });
+        });
+        return list;
+      };
+      return all;
+    };
+    return out;
+  }
+
   function clearLines() {
     var mine = host.$('mine');
     if (mine && mine.parentNode) mine.parentNode.removeChild(mine);
@@ -219,7 +251,8 @@
     host.$('shops-open').addEventListener('click', function () { host.goShops(); });
     host.$('cook-open').addEventListener('click', function () {
       host.goShops();
-      root.KinDealsCook.open();
+      if (host.openKitchen) host.openKitchen();
+      else root.KinDealsCook.open();
     });
     host.$('mine-open').addEventListener('click', function () {
       if (on) return window.scrollTo(0, 0);
@@ -234,7 +267,8 @@
      The count and the sum are the whole list. A deal with no sum of its own (a price for a kilo) makes it "nad". */
   function drawPlaces() {
     var bar = host.$('places');
-    var cook = root.KinDealsCook ? root.KinDealsCook.screen() : '';
+    var cook = host.kitchenScreen ? host.kitchenScreen() : (root.KinDealsCook ? root.KinDealsCook.screen() : '');
+    var week = weekList();
     var here = on ? 'mine' : (cook ? 'cook' : 'shops');
     var count = 0;
     var cents = 0;
@@ -254,6 +288,12 @@
       cents += tot.cents;
       unsummed += tot.unsummed;
     });
+    if (week) {
+      week = week.sum(host);
+      count += week.count;
+      cents += week.cents;
+      unsummed += week.unsummed;
+    }
     Object.keys(GO).forEach(function (id) {
       if (id === here) host.$(id + '-open').setAttribute('aria-current', 'page');
       else host.$(id + '-open').removeAttribute('aria-current');
@@ -304,7 +344,7 @@
     paintLines(true);
     places();
     window.scrollTo(0, 0);
-    if (host.$('mine').querySelector('.pick')) loadTrip();
+    if (hasLines()) loadTrip();
   }
 
   function isWrap(node) {
@@ -339,7 +379,8 @@
       } else if (rest && rest.parentNode) rest.parentNode.removeChild(rest);
     }
     mine = host.$('mine');
-    if (!mine || !mine.querySelector('.pick')) host.showList();
+    if (mine && !mine.querySelector('.pick') && mine.querySelector('.mine-more')) mine.removeChild(mine.querySelector('.mine-more'));
+    if (!hasLines()) host.showList();
     else {
       places();
       refreshTrip();
@@ -359,6 +400,7 @@
     var logo;
     var tot;
     var kept;
+    var week;
     var empty = opening === true || !!(host.$('mine') && host.$('mine').querySelector('.mine-empty'));
     clearLines();
     if (!host.listOn || host.cur()) return;
@@ -366,6 +408,12 @@
     mine = host.el('div');
     mine.id = 'mine';
     kept = 0;
+    week = weekList() ? weekList().draw(host, function () { places(); refreshTrip(); }) : null;
+    if (week) {
+      mine.appendChild(week);
+      kept = 1;
+      if (groups.some(openStoreOf)) mine.appendChild(host.el('h2', 'mine-more', 'Izbrani popusti'));
+    }
     for (i = 0; i < groups.length; i++) {
       group = groups[i];
       store = openStoreOf(group);
@@ -503,6 +551,7 @@
     places: places,
     leave: function () {
       on = false;
+      if (weekList()) weekList().forget();
       tripLoadGen += 1;
       clearTripTimer();
       clearTripFallback();
@@ -515,6 +564,13 @@
     drop: drop,
     row: pickRow,
     repaint: paintLines,
+    week: function () {
+      if (on) {
+        paintLines(true);
+        if (hasLines()) loadTrip();
+      }
+      places();
+    },
     isOn: function () { return on; }
   };
   root.KinDealsMine = api;

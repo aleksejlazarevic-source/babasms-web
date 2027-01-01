@@ -757,6 +757,7 @@ button.shop:active { transform: scale(0.985); background: #FAFBFC; box-shadow: n
 [aria-current] .count { background: #166534; }
 .app.has-places { padding-bottom: calc(var(--places-h) + 28px + env(safe-area-inset-bottom)); }
 .mine-empty { margin-top: 24px; }
+.mine-more { margin: 32px 0 12px; font-size: 26px; line-height: 1.2; }
 
 /* Moj seznam: one card per store. */
 .mine-store {
