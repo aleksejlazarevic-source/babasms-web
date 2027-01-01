@@ -185,9 +185,9 @@
   }
 
   var GO = {
-    shops: ['Trgovine', 'M4.500 11v8.500h15V11M3 9l2-4.500h14L21 9c0 3-4 3-4.500.5C16 12 12.500 12 12 9.500 11.500 12 8 12 7.500 9.500 7 12 3 12 3 9z'],
-    cook: ['Kuhinja', 'M5 10h14v7a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3zM2 12h3M19 12h3M4 7h16M12 7V4.500'],
-    mine: ['Moj seznam', 'M9 6h11M9 12h11M9 18h11M4.500 6h.01M4.500 12h.01M4.500 18h.01']
+    shops: ['Trgovine', 'M3 9l1.500-5h15L21 9M4 9v10a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V9M9 20v-6h6v6'],
+    cook: ['Kuhinja', 'M4 11h16M6 11v6a4 4 0 0 0 4 4h4a4 4 0 0 0 4-4v-6M9 7V5M15 7V5'],
+    mine: ['Moj seznam', 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01']
   };
 
   function sign(d) {
@@ -241,7 +241,11 @@
     var unsummed = 0;
     var mine, top, text;
     if (!host.listOn) return;
-    if (!bar) bar = makePlaces();
+    if (!bar) {
+      bar = makePlaces();
+      /* The room for the sum is measured in the bar's own letters: once more when they are here. */
+      if (document.fonts && document.fonts.load) document.fonts.load('600 18px "Inter UI"').then(places, function () {});
+    }
     host.tick().list().forEach(function (group) {
       var tot;
       if (!openStoreOf(group) && !(host.cur() && host.cur().id === group.storeId)) return;
