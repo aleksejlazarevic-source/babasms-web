@@ -662,6 +662,9 @@
   var drawnDay = '';
   var kitchen = null; /* today's cook.json, once it and cook.js are here */
   var cookFiles = {dishes: {}, code: {}};
+  var weekFiles = {dishes: {}, plan: {}, code: {}, look: null, list: {}}; /* the planned week, with the first press on Kuhinja */
+  var weekTurn = 0;
+  var weekWait = false;
   var PLACE_MS = 250; /* guess: how often a scroll may write her place */
   /* Folder date of the brief that actually loaded, per store. Photos live beside that file. */
   var fileDays = {};
@@ -672,6 +675,7 @@
   var compareTask = null;
   var compareState = 'pending';
   var compareDoc = null; /* the compare.json last told to Navigacija */
+  var WEEK_TIMEOUT_MS = 15000; /* guess: then Kuhinja shows its dishes without a plan */
   var COMPARE_TIMEOUT_MS = 8000; /* guess: stall guard for compare.js / compare.json */
 
   function notifyTrip() {
@@ -1410,7 +1414,10 @@
   function ask(store) {
     var day = askedDay();
     var got = loadBatch(day, fetch.bind(root), store).then(null, function () { return {kind: 'offline'}; });
-    answers[store.id] = {day: day, at: Date.now(), got: got};
+    var was = answers[store.id];
+    var kept = {day: day, at: Date.now(), got: got, view: was && was.day === day ? was.view : null};
+    answers[store.id] = kept;
+    got.then(function (view) { if (view.kind !== 'offline') kept.view = view; }); /* no signal is no news */
     return got;
   }
 
@@ -1996,6 +2003,8 @@
       mineOn = !!(root.KinDealsMine && root.KinDealsMine.isOn && root.KinDealsMine.isOn());
       armKitchen();
       paintSum();
+      checkWeek();
+      if (weekStale()) return openKitchen();
       if (current && !dealsOpen(current)) {
         showList();
       } else if (mineOn) {
@@ -2009,6 +2018,52 @@
     }, function () {});
   }
 
+  /* The shop has been taken off the page. No signal is not that. */
+  function taken(store) {
+    return !!store && !dealsOpen(store) && !store.probeError && !store.unasked;
+  }
+
+  /* A deal of the planned week that its shop no longer shows, or shows with another price. A deal of a leaflet that
+     is not on the page yet cannot be looked up. */
+  function dropped(item) {
+    var last = answers[item.s];
+    var view = last && last.day === askedDay() && last.view;
+    var later = item.from > askedDay();
+    if (!view) return false;
+    if (view.kind !== 'deals') return view.kind === 'missing' || !later; /* the shop shows nothing today */
+    if (later && !(view.until >= item.from)) return false;
+    return view.lines.indexOf(item.line) < 0 && !(view.later || []).some(function (block) {
+      return block.sections.some(function (sec) { return sec.lines.indexOf(item.line) >= 0; });
+    });
+  }
+
+  /* The week on the screen is made of a deal that its shop has taken away since. After the shopping it shows no prices. */
+  function weekStale() {
+    var now = root.KinDealsWeek && root.KinDealsWeek.screen() ? root.KinDealsWeek.now() : null;
+    return !!(now && now.W && now.C.start.shop >= askedDay() && now.W.items.some(function (x) {
+      return !x.o.reg && (taken(storeById(x.o.s)) || dropped(x.o));
+    }));
+  }
+
+  /* The week, on Moj seznam or on the screen, against what the shops show now. Drawn again only when a price has gone. */
+  function checkWeek() {
+    var list = root.KinDealsWeekList;
+    var saved = wakeReady && list && savedWeek() && root.KinDealsMine && root.KinDealsMine.ready;
+    var was = saved ? list.lost(mineHost()) : '';
+    if (!saved && !(root.KinDealsWeek && root.KinDealsWeek.screen())) return;
+    Promise.all(searchDeals()).then(function () {
+      if (saved && list.lost(mineHost()) !== was) root.KinDealsMine.week();
+      if (weekStale()) openKitchen();
+    });
+  }
+
+  /* Both the shops and week-list.js are here: her week stands in the bar, with the prices that still count. */
+  function weekReady() {
+    if (!wakeReady || !root.KinDealsWeekList || !(root.KinDealsMine && root.KinDealsMine.ready)) return;
+    root.KinDealsMine.week();
+    checkWeek();
+  }
+
   function mineHost() {
     return {
       el: el, $: $, tick: tickBook, byId: storeById, listOn: LIST_ON, logo: makeStoreLogo,
@@ -2018,10 +2073,10 @@
       markLine: markLine, paintSum: paintSum,
       batch: function () { return batchUntil; },
       showList: showList, leaveSearch: leaveSearch,
-      goShops: goShops, kitchen: function () { return goodKitchen(kitchen); },
+      goShops: goShops, kitchen: function () { return goodKitchen(kitchen) || savedWeek(); }, openKitchen: openKitchen, kitchenScreen: kitchenScreen,
       askedDay: askedDay, today: askedDay, dealsOpen: dealsOpen,
       storeById: storeById, isOpen: dealsOpen,
-      syncCompare: syncCompare, afterMine: afterMine,
+      syncCompare: syncCompare, afterMine: afterMine, taken: taken, dropped: dropped,
       closedDoc: function () { return closedDoc; },
       closedState: function () { return closedState; },
       armCompare: armCompare,
@@ -2064,6 +2119,7 @@
       root.KinDealsMine.use(mineHost());
       ensureMine.wait = null;
       for (i = 0; i < q.length; i++) q[i]();
+      if (savedWeek()) weekScript(weekFiles.list, 'week-list.js', 'KinDealsWeekList').then(weekReady, function () {});
     };
     s.onerror = function () {
       var q = ensureMine.wait || [];
@@ -2158,6 +2214,16 @@
   function leaveSearch() {
     if (root.KinDealsSearchView) root.KinDealsSearchView.leave();
     if (root.KinDealsCook) root.KinDealsCook.leave();
+    leaveWeek();
+  }
+
+  function leaveWeek() {
+    var box;
+    weekTurn += 1;
+    weekWait = false;
+    if (root.KinDealsWeek) root.KinDealsWeek.leave();
+    box = $('week'); /* the waiting line */
+    if (box && box.parentNode) box.parentNode.removeChild(box);
   }
 
   /* The publisher's own list of days: today and tomorrow (tools/cook_build.mjs). An older file is no file. */
@@ -2195,8 +2261,92 @@
     });
   }
 
+  /* Good for its own days, like cook.json (tools/week_plan.mjs). */
+  function goodWeek(doc) {
+    return !!(doc && doc.v === 1 && doc.offers && Array.isArray(doc.days) && doc.days.indexOf(askedDay()) >= 0 && Array.isArray(doc.starts) && doc.starts.length);
+  }
+
+  /* A week on Moj seznam that is not over. Its days and recipes stay open to her without a signal, too. */
+  function savedWeek() {
+    var week = null;
+    try { week = JSON.parse(root.localStorage.getItem('kindeals.week.list')); } catch (err) {}
+    return !!(week && week.v === 1 && week.until >= askedDay());
+  }
+
+  /* No longer than WEEK_TIMEOUT_MS for any part of it. */
+  function inTime(work) {
+    return new Promise(function (ok, no) {
+      setTimeout(no, WEEK_TIMEOUT_MS);
+      work.then(ok, no);
+    });
+  }
+
+  /* The stylesheet once; a screen without it would be bare words. */
+  function weekLook() {
+    if (!weekFiles.look) {
+      weekFiles.look = new Promise(function (ok, no) {
+        var link = document.createElement('link');
+        link.rel = 'stylesheet';
+        link.href = 'week.css';
+        var timer = setTimeout(function () { link.onerror(); }, WEEK_TIMEOUT_MS);
+        link.onload = function () { clearTimeout(timer); ok(); };
+        link.onerror = function () {
+          clearTimeout(timer);
+          link.onload = link.onerror = null;
+          weekFiles.look = null;
+          if (link.parentNode) link.parentNode.removeChild(link);
+          no();
+        };
+        document.head.appendChild(link);
+      });
+    }
+    return weekFiles.look;
+  }
+
+  function weekScript(bucket, src, name) {
+    return new Promise(function (ok, no) {
+      ensureExtra(bucket, src, function () { return !!root[name]; }, ok, no, WEEK_TIMEOUT_MS);
+    });
+  }
+
+  /* Kuhinja: the planned week, when today's file is good and this phone can run it. Anything else: the dishes of cook.js. */
+  function openKitchen() {
+    var mine, wait;
+    leaveWeek();
+    mine = weekTurn;
+    weekWait = true;
+    wait = el('p', 'loading', 'Pripravljam teden \u2026');
+    wait.id = 'week';
+    $('list').parentNode.insertBefore(wait, $('list'));
+    cookHost().show();
+    window.scrollTo(0, 0);
+    Promise.all([
+      inTime(fetch(fresh(PUBLIC + 'week.json'), {cache: 'no-store'}).then(function (res) { return res && res.ok ? res.json() : null; })).then(null, function () { return null; }),
+      weekLook(),
+      weekScript(weekFiles.list, 'week-list.js', 'KinDealsWeekList'),
+      weekScript(weekFiles.dishes, 'week-dishes.js', 'KinDealsWeekDishes').then(function () { return weekScript(weekFiles.plan, 'week-plan.js', 'WeekPlan'); })
+        .then(function () { return weekScript(weekFiles.code, 'week.js', 'KinDealsWeek'); })
+    ]).then(function (got) {
+      if (mine !== weekTurn) return null;
+      if (!goodWeek(got[0]) && !savedWeek()) throw new Error('no week today');
+      weekWait = false;
+      return root.KinDealsWeek.open(cookHost(), goodWeek(got[0]) ? got[0] : null);
+    }).then(null, function () {
+      if (mine !== weekTurn) return;
+      leaveWeek();
+      if (root.KinDealsCook && goodKitchen(kitchen)) root.KinDealsCook.open();
+      else showList();
+    });
+  }
+
+  function kitchenScreen() {
+    if (weekWait || (root.KinDealsWeek && root.KinDealsWeek.screen())) return 'week';
+    return root.KinDealsCook ? root.KinDealsCook.screen() : '';
+  }
+
   function cookHost() {
     return {
+      today: askedDay, dropped: dropped, changed: function () { paintSum(); },
       el: el, $: $, logo: makeStoreLogo, tick: tickBook, store: storeById, name: displayName, deals: searchDeals,
       day: function (iso) { return iso ? shortDate(parseIso(iso)).replace('.', '. ') : ''; },
       show: function () {
@@ -2269,7 +2419,7 @@
       return (last && last.day === day && Date.now() - last.at <= STALE_MS ? last.got : ask(store)).then(function (got) {
         var rows = [];
         var section = '';
-        if (got.kind !== 'deals') return {store: store, why: got.kind === 'offline' || got.kind === 'missing' ? 'failed' : 'none'};
+        if (got.kind !== 'deals') return {store: store, why: got.kind === 'offline' || got.kind === 'missing' ? 'failed' : 'none', missing: got.kind === 'missing'};
         got.lines.forEach(function (line, i) {
           var kind = line === '' || (i > 0 && isInternal(line)) ? '' : kindOf(line, i);
           if (kind === 'section') section = line;
@@ -2493,6 +2643,7 @@
       if (hidden && canOpen(hidden)) openStore(hidden); /* a private kmalu preview wins */
       else chooseStart(true);
       armKitchen();
+      weekReady();
     });
   }
 
