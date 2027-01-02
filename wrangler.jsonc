@@ -1,0 +1,20 @@
+// The recipe reader of KinDeals: a photo of a recipe goes in, the list of ingredients comes out. Nothing is kept.
+// Cloudflare builds this from the repo by itself; there is no key here.
+{
+  "name": "babasms-web",
+  "main": "reader/worker.js",
+  "compatibility_date": "2026-12-01",
+  "ai": { "binding": "AI" },
+  "observability": { "enabled": false }, // no logs: a recipe is nobody else's business
+  "ratelimits": [
+    { "name": "SLOW", "namespace_id": "1001", "simple": { "limit": 6, "period": 60 } } // (guess) 6 photos a minute from one address
+  ],
+  // The same again for a branch that is being tried out: Cloudflare does not take the settings above for it.
+  "workers_dev": true,
+  "preview_urls": true,
+  "previews": {
+    "ai": { "binding": "AI" },
+    "observability": { "enabled": false },
+    "ratelimits": [{ "name": "SLOW", "namespace_id": "1002", "simple": { "limit": 6, "period": 60 } }]
+  }
+}
