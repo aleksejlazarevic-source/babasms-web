@@ -78,8 +78,8 @@
   const opt = o => ({n: o.n * (o.big ? MORE : 1), what: o.what, level: o.level});
   /* the weeks computed ahead, one letter for a dish; 3 people use the weeks of 2, 5 and 6 those of 4 */
   const made = (o, v) => (C.start.weeks || {})[[o.what, o.n < 2 ? 1 : o.n < 4 ? 2 : 4, o.trips, o.level, v].join('-')];
-  function ahead(o) {
-    const q = SLOTS[o.what], by = {'=': '='}, t = made(o, o.v || 0) || made(o, 0);
+  function ahead(o, v) {
+    const q = SLOTS[o.what], by = {'=': '='}, t = made(o, v);
     if (!t) return null;
     file.codes.forEach(c => { by[c[0]] = c.slice(1); });
     return C.days.map((_, i) => { const w = {}; q.forEach((s, k) => { w[s] = by[t[i * q.length + k]]; }); return w; });
@@ -102,6 +102,21 @@
       if (L.length && L[0].score < now.score) out = L[0].week;
     }));
     return out;
+  }
+  /* For what stands in S: the week she is on, or else the first of the other ready ones that can be bought today. v: which one it is. */
+  function ready() {
+    const L = [S.v || 0, 0, 1, 2].filter((v, i, a) => a.indexOf(v) === i && made(S, v));
+    for (const v of L) {
+      const ids = mend(ahead(S, v), S), w = ids && plan().look(ids, opt(S));
+      if (w && !w.miss.length) return {ids: ids, w: w, v: v};
+    }
+    return null;
+  }
+  /* the same for other choices, without changing hers */
+  function readyFor(o) {
+    const was = S;
+    S = Object.assign({}, S, o);
+    try { return ready(); } finally { S = was; }
   }
   function make(ids) { W = plan().look(ids, opt(S)); S.ids = ids; if (listed()) tell(); keep(); }
   const key = x => x.food + '|' + x.t + '|' + x.o.s;
@@ -288,18 +303,15 @@ ${running() ? '' : `<button type="button" class="sec far" data-a="other" data-v=
   }
   /* her own swaps stay when only the number of people, the portions or the shopping days change */
   function weekFor(o) {
-    const was = {};
-    let ids, w;
-    Object.keys(o).forEach(k => { was[k] = S[k]; S[k] = o[k]; });
-    try {
-    if (S.ids && o.what === was.what && o.level === was.level && o.v === was.v && (S.changed || !C.start.weeks)) {
-      w = plan().look(S.ids, opt(S));
-      if (!w.miss.length) ids = S.ids;
+    if (S.ids && o.what === S.what && o.level === S.level && o.v === S.v && (S.changed || !C.start.weeks)) {
+      const was = S;
+      S = Object.assign({}, S, o);
+      try {
+        const w = plan().look(S.ids, opt(S));
+        if (!w.miss.length) return {ids: S.ids, w: w};
+      } finally { S = was; }
     }
-    if (!ids) ids = mend(ahead(S), S);
-    w = ids && plan().look(ids, opt(S));
-    } finally { Object.assign(S, was); }
-    return ids && !w.miss.length ? {ids: ids, w: w} : null;
+    return readyFor(o);
   }
   function fill() {
     const R = (k, L) => { $(`[data-q=${k}]`).innerHTML = L.map(([v, t, s]) => `<button type="button" role="radio" aria-checked="${O[k] === v}" data-a="opt" data-k="${k}" data-v="${v}"><i></i>${t}${s ? `<small>${s}</small>` : ''}</button>`).join(''); };
@@ -322,10 +334,13 @@ ${running() ? '' : `<button type="button" class="sec far" data-a="other" data-v=
     let r = null, how = pend;
     pend = '';
     if (how === 'fresh') {
-      const now = O.v || 0, next = [1, 2].map(k => (now + k) % 3).filter(v => made(O, v))[0];
-      if (next === undefined) how = 'none'; else O.v = next;
+      const now = readyFor(O), text = JSON.stringify; /* not always O.v: that one may be missing today */
+      /* The week on the screen may have another number in today's file: what counts is that the dishes are others. */
+      const seen = now && text(same && !S.changed ? S.ids : now.ids);
+      r = now && [1, 2, 0].map(k => readyFor(Object.assign({}, O, {v: (now.v + k) % 3}))).filter(x => text(x.ids) !== seen && (x.v !== now.v || !S.changed))[0] || null;
+      if (r) O.v = r.v; else how = 'none';
     }
-    if (how && how !== 'none' && (!same || how === 'fresh')) r = weekFor(O);
+    if (how === 'done' && !same) { r = weekFor(O); if (r && r.v !== undefined) O.v = r.v; }
     if (r) {
       const swaps = r.ids === S.ids && S.changed;
       if (held) write(LIST, null);
@@ -399,8 +414,9 @@ ${running() ? '' : `<button type="button" class="sec far" data-a="other" data-v=
     }
     let ids = k.start && k.start.shop === C.start.shop ? (good(k.ids, S.what) ? k.ids : mine && Array.isArray(k.ids) ? mend(k.ids, S) : null) : null;
     S.changed = !!(ids && k.changed);
-    if (!ids) { S.v = 0; ids = mend(ahead(S), S); }
-    if (!ids) { S.level = 1; S.what = 'dan'; S.trips = 1; S.n = 2; S.big = false; ids = mend(ahead(S), S); }
+    const first = () => { const r = ready(); if (r) S.v = r.v; return r && r.ids; }; /* v is always the week on the screen */
+    if (!ids) { S.v = 0; ids = first(); }
+    if (!ids) { S.level = 1; S.what = 'dan'; S.trips = 1; S.n = 2; S.big = false; ids = first(); }
     if (!ids || plan().look(ids, opt(S)).miss.length) throw new Error('no week today');
     if (mine) S.day = Math.max(0, C.days.indexOf(today())); else if (S.changed || k.start && k.start.shop === C.start.shop) S.day = k.day >= 0 && k.day < 7 ? k.day : 0;
     make(ids);
