@@ -12,8 +12,8 @@
   /* The words on the screen that are not deal lines. Aleksej approved these with the look, 10 Nov 2026. */
   var MISSING = 'Novih popustov še\u00a0ni.'; /* the last two words stay on one line */
   var OFFLINE = 'Popustov ni mogoče naložiti.';
-  var OFFLINE_HOW = 'Preverite, ali ima telefon internet.';
-  var LATER = 'Poglejte malo pozneje.';
+  var OFFLINE_HOW = 'Preveri internetno povezavo.';
+  var LATER = 'Poglej malo pozneje.';
   var RETRY = 'Poskusi znova';
   var RETRYING = 'Preverjam …';
   var CHECKED = 'Preverjeno ob ';

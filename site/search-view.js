@@ -251,7 +251,8 @@
       out.appendChild(el('h2', 'find-head', found.items.length === 1 ? 'Našli smo 1 akcijo' : 'Najdene akcije: ' + found.items.length));
       drawDeals(found.items);
     } else {
-      say(quoted(name) + (host.one ? ' v ' + host.where : '') + (found.name && !quiet.failed.length && !quiet.wait.length ? ' zdaj ni v akciji.' : ' zdaj ne najdemo med akcijami.'));
+      name = quoted(name) + (host.one ? ' v ' + host.where : '');
+      say(found.name && !quiet.failed.length && !quiet.wait.length ? 'Za ' + name + ' zdaj ni akcij.' : 'Ni zadetkov za ' + name + '.');
     }
     if (found.also.length) {
       out.appendChild(el('h2', 'find-head', 'Podobno'));
