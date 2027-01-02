@@ -1152,10 +1152,10 @@
   function cheaperText(n) {
     if (!n) return '';
     return n + ' ' + plural(n, [
-      'izdelek je ceneje drugje',
-      'izdelka sta ceneje drugje',
-      'izdelki so ceneje drugje',
-      'izdelkov je ceneje drugje'
+      'izdelek je drugje cenejši',
+      'izdelka sta drugje cenejša',
+      'izdelki so drugje cenejši',
+      'izdelkov je drugje cenejših'
     ]) + ' — glej »Ceneje v …« na seznamu.';
   }
 
@@ -1721,7 +1721,7 @@
       promptShown = true;
       card = makeEl('div', 'trip-card trip-card-soft');
       card.id = 'trip-fuel-reminder';
-      card.appendChild(makeEl('p', 'trip-card-text', 'Poraba goriva (l/100 km) še ni vpisana. Želiš vpisati zdaj?'));
+      card.appendChild(makeEl('p', 'trip-card-text', 'Poraba goriva (l/100 km) še ni vpisana. Jo želiš vpisati zdaj?'));
       row = makeEl('div', 'trip-btn-row');
       yesBtn = makeEl('button', 'trip-btn-primary', 'Da');
       yesBtn.type = 'button';

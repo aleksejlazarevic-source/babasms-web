@@ -127,7 +127,6 @@
   const round = c => Math.round(c / 100) + nb + '€', eur = c => (c / 100).toFixed(2).replace('.', ',') + nb + '€';
   const num = x => String(+x.toFixed(1)).replace('.', ','), thou = n => String(n).replace(/\B(?=(\d{3})+$)/g, '.');
   const many = (n, a, b, c, d) => n + nb + (n % 100 === 1 ? a : n % 100 === 2 ? b : n % 100 === 3 || n % 100 === 4 ? c : d);
-  const folk = n => many(n, 'človek', 'človeka', 'ljudje', 'ljudi').replace(/^\d+/, thou);
   const people = k => 'za' + nb + many(k, 'osebo', 'osebi', 'osebe', 'oseb'), and = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' in ' + a[a.length - 1];
   const dow = d => new Date(d + 'T00:00:00Z').getUTCDay(), wd = i => dow(C.days[i]), Cap = t => t[0].toUpperCase() + t.slice(1);
   const onDay = d => d === today() ? 'danes' : d === plus(today(), 1) ? 'jutri' : 'v' + nb + ACC[dow(d)];
@@ -195,10 +194,10 @@
       const id = idOf(i, slot), d = X[id], both = S.what === 'dan' && rest(i) && (slot === 'kosilo' || slot === 'vecerja'), sd = sides(id, i), N = parts(i, slot);
       const digits = d.how.some(h => /\d+(,\d+)? ?(g|dag|kg|ml|dl|l|litr\w*|žlic\w*)\b/.test(h)), early = d.how.some(h => /čez noč/.test(h)), por = both ? 2 * S.n : S.n;
       const half = (k, t) => `<button type="button" data-a="half" data-v="${k}" aria-pressed="${tab === k}">${t}</button>`;
-      const list = tab === 'ing' ? `<ul class="cards">${N.map(n => `<li class="ing"><b>${Cap(tie(F[n.x.food].word))}</b><b>${amt(n.x.food, n.a)}</b><span>${shop(n.x.o)}${ended(n.x) ? '' : ' · ' + cost(n.x.o)}</span>${ended(n.x) ? '' : off(n.x.o)}${n.cold ? '<small>Zamrzni. Dan prej odtajaj v hladilniku.</small>' : ''}</li>`).join('')}</ul>${d.home.length ? `<p class="home">Doma imej še: ${tie(d.home.join(', '))}.</p>` : ''}`
+      const list = tab === 'ing' ? `<ul class="cards">${N.map(n => `<li class="ing"><b>${Cap(tie(F[n.x.food].word))}</b><b>${amt(n.x.food, n.a)}</b><span>${shop(n.x.o)}${ended(n.x) ? '' : ' · ' + cost(n.x.o)}</span>${ended(n.x) ? '' : off(n.x.o)}${n.cold ? '<small>Zamrzni. Dan prej odtajaj v hladilniku.</small>' : ''}</li>`).join('')}</ul>${d.home.length ? `<p class="home">Sestavine od doma: ${tie(d.home.join(', '))}.</p>` : ''}`
         : `${early ? '<p><b>Začni dan prej.</b></p>' : ''}${digits && (d.serves !== por || S.big) ? `<p class="soft">Količine v korakih so ${people(d.serves)}.</p>` : ''}<ol class="cards steps">${d.how.map((h, k) => `<li class="step"><i aria-hidden="true">${k + 1}</i><span>${tie(h)}</span></li>`).join('')}</ol>`;
       return `<section class="sheet"><div class="nav">${BACK}<span>${Cap(people(S.n))}${both ? ', kosilo in večerja' : ''}${d.min && d.min < 600 ? '<br>' + long(d.min) : ''}</span></div>
-<div class="hero">${plate(id)}<h1 tabindex="-1">${tie(d.n)}</h1>${sd.length ? `<p class="soft">${tie(and(sd))}</p>` : ''}${d.rate ? `<p class="soft liked">Ocena <b>${num(d.rate[0])}</b> od ${d.rate[1]} (${folk(d.rate[2])})</p>` : ''}</div>
+<div class="hero">${plate(id)}<h1 tabindex="-1">${tie(d.n)}</h1>${sd.length ? `<p class="soft">${tie(and(sd))}</p>` : ''}${d.rate ? `<p class="soft liked">Ocena <b>${num(d.rate[0])}</b> od ${d.rate[1]} (število ocen:${nb}${thou(d.rate[2])})</p>` : ''}</div>
 ${d.how.length ? `<div class="tabs" role="group" aria-label="Recept">${half('ing', `Potrebuješ (${N.length})`)}${half('how', `Priprava (${d.how.length})`)}</div>` : ''}${list}
 ${running() ? '' : `<button type="button" class="sec far" data-a="other" data-v="${i}:${slot}">${SWAP}Zamenjaj jed</button>`}<p class="soft small by">${d.src ? `Po receptu s strani ${esc(d.src)}. ` : ''}Fotografija kaže podobno jed${d.photo ? ', avtor ' + esc(d.photo) : ''}.</p></section>`;
     },
@@ -232,7 +231,7 @@ ${running() ? '' : `<button type="button" class="sec far" data-a="other" data-v=
     $('.view').innerHTML = V[t.s](t);
     $('.dock').hidden = t.s !== 'week' && $('.toast').hidden;
     $('.main').hidden = t.s !== 'week';
-    $('.main').innerHTML = on ? `<span>Odpri Moj seznam</span>${icon('M9 5l7 7-7 7')}` : `<span>Ves teden na Moj seznam</span><b>${eur(W.cost)}</b>`;
+    $('.main').innerHTML = on ? `<span>Odpri Moj seznam</span>${icon('M9 5l7 7-7 7')}` : `<span>Daj vse na Moj seznam</span><b>${eur(W.cost)}</b>`;
     $('.main').classList.toggle('done', on);
     if (y !== undefined) scroll(y);
     if (focus) { const h = $('.view h1'); if (h) h.focus({preventScroll: true}); }

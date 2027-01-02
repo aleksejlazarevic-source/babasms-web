@@ -334,8 +334,8 @@
     cost.appendChild(document.createTextNode(euro(i.cents)));
     row.appendChild(cost);
     if (i.about) words += ' · ' + weight(i.grams) + ', ' + euro(i.row.cents) + ' za kg';
-    if (i.packs > 1) words += ' · ' + euro(i.row.cents) + ' za enega';
-    if (!i.row.pack) words += ' · velikost v letaku ne piše';
+    if (i.packs > 1) words += ' · ' + euro(i.row.cents) + ' za kos';
+    if (!i.row.pack) words += ' · velikost v letaku ni navedena';
     if (logo) small.appendChild(logo);
     small.appendChild(document.createTextNode(glue(words)));
     if (parsed.only || parsed.who === 'plus' || host.store(i.row.store).card === true) small.appendChild(el('br'));
@@ -408,7 +408,7 @@
     one.appendChild(dock);
     one.appendChild(el('h2', '', 'Kako pripraviš'));
     if (!p.dish.checked) one.appendChild(el('p', 'ck-note', 'Tega recepta še nihče ni preizkusil.'));
-    one.appendChild(el('p', 'ck-for', glue('Za ' + folk(p.people) + ' vzemi: ' + p.dish.needs.map(function (want) { return measured(p, want, ' '); }).join(', ') + '.')));
+    one.appendChild(el('p', 'ck-for', glue('Količine za ' + folk(p.people) + ': ' + p.dish.needs.map(function (want) { return measured(p, want, ' '); }).join(', ') + '.')));
     p.dish.steps.forEach(function (s) { steps.appendChild(el('li', '', glue(s))); });
     one.appendChild(steps);
     if (p.dish.photo) one.appendChild(el('p', 'ck-s ck-by', 'Fotografija: ' + p.dish.photo));
