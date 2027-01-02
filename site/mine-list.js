@@ -505,10 +505,10 @@
       }
       if (store && store.card === true) meta.appendChild(host.el('span', 'who', 's kartico'));
       whenText = found ? found.when : (hideWhen ? '' : (parsed.when || ''));
-      if (parsed.cond) whenText = whenText ? whenText + ', ' + parsed.cond : parsed.cond;
       if (whenText) meta.appendChild(host.el('span', 'when', whenText));
       if (parsed.only || parsed.who || whenText || (store && store.card === true)) row.appendChild(meta);
       row.appendChild(cost);
+      if (parsed.cond) row.appendChild(host.el('span', 'cond', parsed.cond));
     }
     /* The leaflet end, read while the store still has it. A retick after the
        last line was removed must not store until null. */

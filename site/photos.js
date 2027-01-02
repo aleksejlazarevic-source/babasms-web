@@ -249,6 +249,7 @@
 
     sheet.appendChild(name);
     sheet.appendChild(price);
+    if (spec.cond) sheet.appendChild(make(documentRef, 'p', 'cond', spec.cond));
     sheet.appendChild(status);
     sheet.appendChild(img);
     if (spec.example === true) {
@@ -294,13 +295,14 @@
     return modal;
   }
 
-  function openFor(storeId, fileDay, line, displayName, priceText, trigger, doc) {
+  function openFor(storeId, fileDay, line, displayName, priceText, trigger, doc, condText) {
     var found = entry(storeId, fileDay, line);
     if (!found) return null;
     return open({
       url: found.url,
       name: displayName || '',
       price: priceText || '',
+      cond: condText || '',
       example: found.ex === true,
       trigger: trigger
     }, doc);
