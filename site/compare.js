@@ -246,11 +246,15 @@
   function beats(a, b) {
     var ac = typeof a.cents === 'number' ? a.cents : 2147483647;
     var bc = typeof b.cents === 'number' ? b.cents : 2147483647;
-    var au, bu;
+    var au, bu, ab, bb;
     if (ac !== bc) return ac < bc;
     au = typeof a.unit_cents === 'number' ? a.unit_cents : 2147483647;
     bu = typeof b.unit_cents === 'number' ? b.unit_cents : 2147483647;
     if (au !== bu) return au < bu;
+    ab = buyCond(condText(a));
+    bb = buyCond(condText(b));
+    if (!ab && bb) return true;
+    if (ab && !bb) return false;
     if (!a.loyalty && b.loyalty) return true;
     return false;
   }
@@ -550,7 +554,7 @@
     }
     if (cond) {
       p.appendChild(textNode(doc, ' '));
-      p.appendChild(el(doc, 'span', 'when', cond));
+      p.appendChild(el(doc, 'span', buyCond(cond) ? 'when cond' : 'when', cond));
     }
     box.appendChild(p);
     btn.type = 'button';
@@ -583,7 +587,7 @@
     }
     if (cond) {
       row.appendChild(textNode(doc, ' '));
-      row.appendChild(el(doc, 'span', 'when', cond));
+      row.appendChild(el(doc, 'span', buyCond(cond) ? 'when cond' : 'when', cond));
     }
     add.type = 'button';
     add.textContent = bookHas(host, c.store, c.line) ? 'Dodano' : 'Dodaj';
@@ -697,11 +701,25 @@
     return {side: sign(byPack), diff: Math.abs(byPack)};
   }
 
-  /* only: a deal that counts in some shops of the chain never loses that mark (Aleksej, 29 Dec 2026). */
+  /* Purchase condition (pack / minimum quantity): never hide it when claiming a deal is cheaper. (Aleksej, 2 Jan 2027)
+     The total Lidl's line adds (", 6 kosov 2,94") stays on the row: on the pill it would read as a price. */
+  function buyCond(cond) {
+    var hit = /(?:^|, )(ob nakupu (?:[^,]|,\d)+)/.exec(cond || '');
+    return hit ? hit[1] : '';
+  }
+
+  function srcBuyCond(line) {
+    var parsed = (root.KinDealsPrice && root.KinDealsPrice.parse) ? root.KinDealsPrice.parse(line) : null;
+    return parsed ? buyCond(parsed.cond) : '';
+  }
+
+  /* only: a deal that counts in some shops of the chain never loses that mark (Aleksej, 29 Dec 2026).
+     buy: a price that requires buying a pack or multiple pieces must say so on the pill too (Aleksej, 2 Jan 2027). */
   function elsewhere(name, diff, cond) {
     var only = /(?:^|, )(samo v [^,]+)/.exec(cond || '');
+    var buy = buyCond(cond);
     return {
-      label: 'Ceneje ' + (only ? only[1] : 'v ' + inStore(name)) + (diff > 0 ? ' (\u2212' + shortEuro(diff) + ')' : ''),
+      label: 'Ceneje ' + (only ? only[1] : 'v ' + inStore(name)) + (buy ? ', ' + buy : '') + (diff > 0 ? ' (\u2212' + shortEuro(diff) + ')' : ''),
       cls: 'is-elsewhere'
     };
   }
@@ -717,7 +735,7 @@
 
   /* The pill. "Ceneje" is said only of the same product: the same brand, kind and size. Everything else is
      "Podobno", whatever it costs. (Aleksej, 30 Dec 2026) same: that product in the other stores' leaflets. */
-  function verdictOf(entry, found, same, shelf, hist, storeById) {
+  function verdictOf(entry, found, same, shelf, hist, storeById, srcCond) {
     var known = [];
     var nearest = null;
     var here = true;
@@ -745,9 +763,14 @@
     }
     /* An amount is said only when the panel shows the price it comes from. */
     if (here && nearest !== null) {
-      return {label: 'Ceneje tukaj' + (nearest.diff > 0 && !nearest.hidden ? ' (' + shortEuro(nearest.diff) + ')' : ''), cls: 'is-best'};
+      return {
+        label: 'Ceneje tukaj' + (srcCond ? ', ' + srcCond : '') + (nearest.diff > 0 && !nearest.hidden ? ' (' + shortEuro(nearest.diff) + ')' : ''),
+        cls: 'is-best'
+      };
     }
-    if (/^Najni\u017eja cena/.test(hist)) return {label: 'Najni\u017eja cena', cls: 'is-best'};
+    if (/^Najni\u017eja cena/.test(hist)) {
+      return {label: 'Najni\u017eja cena' + (srcCond ? ', ' + srcCond : ''), cls: 'is-best'};
+    }
     for (i = 0; i < found.similar.length; i++) {
       st = storeLabel(found.similar[i], storeById);
       if (names.indexOf(st) < 0) names.push(st);
@@ -778,7 +801,7 @@
     box.setAttribute('data-src-store', storeId);
     box.setAttribute('data-src-line', line);
     same = validOnes(resolveList(entry.exact, used.pool), storeId, ctx);
-    verdict = verdictOf(entry, found, same, shelf ? shelf.shelf : null, hist, ctx.storeById);
+    verdict = verdictOf(entry, found, same, shelf ? shelf.shelf : null, hist, ctx.storeById, srcBuyCond(line));
     box.setAttribute('data-verdict', verdict.label);
     box.setAttribute('data-verdict-cls', verdict.cls);
     if (found.exact) {

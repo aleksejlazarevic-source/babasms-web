@@ -1059,7 +1059,6 @@
       if (rest !== null) whenText = rest;
       else if (!/^od \d{1,2}\.\d{1,2}\.$/.test(parsed.when)) whenText = parsed.when;
     }
-    if (parsed.cond) whenText = whenText ? whenText + ', ' + parsed.cond : parsed.cond;
     return whenText;
   }
 
@@ -1102,6 +1101,7 @@
     if (whenText) meta.appendChild(el('span', 'when', whenText));
     if (parsed.only || parsed.who || whenText || (current && current.card === true)) row.appendChild(meta);
     row.appendChild(cost);
+    if (parsed.cond) row.appendChild(el('span', 'cond', parsed.cond));
     return wrapLine(row, line);
   }
 
@@ -1697,22 +1697,25 @@
     var deal;
     var name = '';
     var price = '';
+    var cond = '';
     if (!wrap || typeof wrap.querySelector !== 'function') return;
     if (wrap.querySelector('.photo-btn')) return;
     if (!api || api.has(store.id, day, line) !== true) return;
     head = wrap.querySelector('.deal-head') || wrap;
     btn = el('button', 'photo-btn', 'Pokaži sliko');
     btn.type = 'button';
-    deal = wrap.querySelector('.what');
+    deal = head.querySelector('.what');
     if (deal) name = deal.textContent || '';
-    deal = wrap.querySelector('.now');
+    deal = head.querySelector('.now');
     if (deal) price = deal.textContent || '';
+    deal = head.querySelector('.cond');
+    if (deal) cond = deal.textContent || '';
     btn.addEventListener('click', function (ev) {
       if (ev) {
         if (ev.preventDefault) ev.preventDefault();
         if (ev.stopPropagation) ev.stopPropagation();
       }
-      try { api.openFor(store.id, day, line, name, price, btn, document); } catch (err) {}
+      try { api.openFor(store.id, day, line, name, price, btn, document, cond); } catch (err) {}
     });
     wrap.classList.add('has-photo');
     head.appendChild(btn);
